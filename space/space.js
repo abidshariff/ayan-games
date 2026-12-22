@@ -40,7 +40,7 @@ function onPress(code) {
   if (paused) { if (code === 'KeyP' || code === 'Escape' || code === 'Enter') paused = false; return; }
   if ((state === 'play' || state === 'fly') && (code === 'KeyP' || code === 'Escape')) { paused = true; return; }
   if (state === 'gameover') { if (code === 'Enter' || code === 'Space') doContinue(); else if (code === 'Escape' || code === 'KeyN') restartGame(); return; }
-  if (code === 'KeyG') gold += 10;   // testing: more gold
+  if (code === 'KeyG') atoms += 10;   // testing: more atoms
   const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
   if (m && +m[1] >= 1 && +m[1] <= LEVELS.length) { startLevel(+m[1] - 1); return; }   // testing: jump to a world
   if (state === 'play') {
@@ -70,6 +70,7 @@ function snd(type, f1, f2, dur, vol = .12) {
 const sfx = {
   pew: () => snd('square', 900, 200, .1, .05), jump: () => snd('sine', 250, 650, .15, .1), boing: () => snd('sine', 200, 900, .25, .15),
   ouch: () => snd('square', 500, 80, .4, .12), fall: () => snd('sine', 900, 50, 1.4, .15), coin: () => snd('sine', 800, 1500, .12, .1),
+  atom: () => { snd('sine', 600, 1600, .14, .1); setTimeout(() => snd('sine', 900, 2000, .1, .06), 70); },
   flag: () => { snd('square', 500, 900, .15); setTimeout(() => snd('square', 700, 1200, .2), 120); },
   warp: () => snd('sawtooth', 80, 1400, 1, .1),
   warn: () => { snd('triangle', 700, 400, .25, .12); setTimeout(() => snd('triangle', 700, 400, .25, .12), 280); }, boom: () => snd('sawtooth', 200, 30, .4, .15),
@@ -103,13 +104,14 @@ const LEVELS = [
     cps: [{ x: 1300, y: 450 }, { x: 2280, y: 450 }, { x: 3180, y: 450 }],
     quips: ['Ew, acid rain!', 'It\'s hotter than my oven!', 'I need an umbrella!', 'Stay under the platforms!'],
     facts: ['Venus is the hottest planet: about 465°C, hot enough to melt lead!', 'A day on Venus is longer than its year, and it spins backwards.', 'Its clouds are made of sulfuric acid, so bring an umbrella!'] },
-  { name: 'Saturn', emoji: '🪐', gravityText: '107%', g: 1900, jump: 780, width: 4400, need: 6, itemE: '💠', itemName: 'ring crystals', hazard: 'rocks',
+  { name: 'Saturn', emoji: '🪐', gravityText: '107%', g: 1900, jump: 780, width: 4400, need: 6, itemE: '💠', itemName: 'ring crystals', hazard: 'rocks', hint: 'Press DOWN or S to crouch under the flying saucers!',
     sky: ['#02020f', '#2a1550'], start: { x: 80, y: 450 }, wh: { x: 4250, y: 420 },
     plats: [F(0, 450, 500, 60), F(640, 430, 160), F(930, 400, 140), M(1200, 380, 140, 0, 70, 1.3), F(1500, 350, 200), F(1850, 420, 160), M(2130, 420, 130, 100, 0, 1.2),
       F(2550, 380, 200), F(2900, 330, 140), F(3170, 380, 140), M(3450, 380, 130, 0, 80, 1.4), F(3750, 350, 200), F(4050, 420, 300, 60)],
     items: [[710, 390], [1000, 360], [1570, 310], [2620, 340], [2970, 290], [3820, 310]],
     enemies: [{ x: 2650, y: 380, r: 70, e: '🤖' }, { x: 4200, y: 420, r: 90, e: '🤖' }, { x: 1450, y: 240, r: 130, e: '🛸', fly: 1 },
-      { x: 2350, y: 290, r: 130, e: '🛸', fly: 1 }, { x: 3300, y: 270, r: 130, e: '🛸', fly: 1 }],
+      { x: 2350, y: 290, r: 130, e: '🛸', fly: 1 }, { x: 3300, y: 270, r: 130, e: '🛸', fly: 1 },
+      { x: 1600, y: 270, r: 150, e: '🛸', fly: 1, low: 1 }, { x: 2650, y: 300, r: 140, e: '🛸', fly: 1, low: 1 }, { x: 3000, y: 250, r: 110, e: '🛸', fly: 1, low: 1 }, { x: 3850, y: 270, r: 140, e: '🛸', fly: 1, low: 1 }],
     cps: [{ x: 960, y: 400 }, { x: 1900, y: 420 }, { x: 2950, y: 330 }, { x: 3820, y: 350 }],
     quips: ['Rings, rings everywhere!', 'Don\'t look down!', 'Watch out for space rocks!', 'This is out of this world!'],
     facts: ['Saturn\'s rings are made of billions of chunks of ice and rock.', 'Saturn is so light it would float in a giant bathtub of water!', 'Saturn has over 140 moons. That\'s a lot of moons!'] },
@@ -172,17 +174,31 @@ const LEVELS = [
     quips: ['Almost there!', 'The edge of everything!', 'Gravity, make up your mind!', 'I can see forever!'],
     facts: ['The observable universe is about 93 billion light-years wide!', 'It holds trillions of galaxies, each with billions of stars.', 'Nobody knows if the universe has an edge. It might go on forever! The gravity here keeps changing, so be ready!'] },
 ];
+// Low-flying enemies sweep across at head height: crouch (Down/S) or jump to dodge. [x, y (= platform top - 80), range, speed]
+const LOWS = {
+  'Jupiter': { e: '⛈️', list: [[400, 370, 150, 1], [1830, 370, 100, 1], [3070, 370, 110, 1.1], [4000, 370, 150, 1.1]] },
+  'The Sun': { e: '☄️', list: [[500, 370, 130, 1.1], [1420, 370, 110, 1.15], [2230, 370, 100, 1.15], [3010, 370, 100, 1.2], [3900, 370, 150, 1.2]] },
+  'UY Scuti': { e: '☄️', list: [[920, 340, 70, 1.2], [1740, 350, 70, 1.2], [2540, 250, 70, 1.25], [3360, 270, 70, 1.25], [4300, 350, 150, 1.3]] },
+  'Stephenson 2-18': { e: '☄️', list: [[1460, 260, 50, 1.25], [2495, 280, 40, 1.3], [3170, 320, 50, 1.3], [3885, 340, 60, 1.3], [4300, 350, 140, 1.35]] },
+  'Sagittarius A*': { e: '🛸', list: [[300, 370, 120, 1.25], [1725, 270, 40, 1.3], [2775, 260, 40, 1.35], [3105, 310, 40, 1.35], [4300, 350, 150, 1.4]] },
+  'Edge of the Universe': { e: '🛸', list: [[1840, 320, 60, 1.35], [2200, 320, 50, 1.4], [3170, 320, 50, 1.4], [4260, 370, 90, 1.45], [4650, 370, 100, 1.5]] },
+};
+for (const [n, d] of Object.entries(LOWS)) {
+  const lv = LEVELS.find(l => l.name === n);
+  for (const [x, y, r, sp] of d.list) lv.enemies.push({ x, y, r, e: d.e, fly: 1, low: sp });
+  lv.hint = lv.hint || 'Crouch (Down or S) under the low flyers!';
+}
 const PLANETS = ['Mars', 'Venus', 'Saturn', 'Jupiter', 'The Sun', 'UY Scuti', 'Stephenson 2-18', 'Sagittarius A*', 'Edge of the Universe'];
 
 // ---------- state ----------
-const START_GOLD = 15, CONTINUE_COST = 5, CONTINUE_SECS = 10;
+const START_ATOMS = 15, CONTINUE_COST = 5, CONTINUE_SECS = 10;
 const GAMEOVER_RESTART = 'game';   // 'game' = back to Mars after Game Over; 'level' = restart the current level
-let paused = false, gold = START_GOLD, go = null, showers = [], showerT = 2;
+let pickups = [], paused = false, atoms = START_ATOMS, go = null, showers = [], showerT = 2;
 let state = 'title', lvl = 0, L = LEVELS[0], t = 0, shake = 0, deaths = 0, camX = 0, collected = 0, factIdx = 0, warp = 0, nextMsg = 0, msgT = 0, lt = 0;
 let hero, plats = [], items = [], enemies = [], cps = [], cp = { x: 80, y: 450 }, drops = [], rocks = [], strikes = [], windDir = 1, parts = [], texts = [], bgd = {}, fly = null;
 
 function newHero() {
-  hero = { x: cp.x, y: cp.y, vx: 0, vy: 0, kb: 0, face: 1, hp: 3, inv: 0, dead: false, dt: 0, rot: 0, on: null, coy: 0, buf: 0, jp: false, jumping: false, walk: 0, say: '', sayT: 0 };
+  hero = { hh: 70, crouch: false, x: cp.x, y: cp.y, vx: 0, vy: 0, kb: 0, face: 1, hp: 3, inv: 0, dead: false, dt: 0, rot: 0, on: null, coy: 0, buf: 0, jp: false, jumping: false, walk: 0, say: '', sayT: 0 };
 }
 function showFact(i) { factIdx = i; state = 'fact'; sfx.win(); }
 function startLevel(i) {
@@ -190,9 +206,13 @@ function startLevel(i) {
   plats = L.plats.map(p => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0 }));
   items = L.items.map(([x, y]) => ({ x, y, got: false, ph: rnd(0, 6) }));
   enemies = L.enemies.map(e => ({ ...e, ox: e.x, cx: e.x, cy: e.y, dead: false, ph: rnd(0, 6), vx: 0, vy: 0, rot: 0 }));
-  cps = L.cps.map(c => ({ ...c, on: false })); cp = { x: L.start.x, y: L.start.y };
+  cps = L.cps.map(c => ({ ...c, on: false })); cp = { x: L.start.x, y: L.start.y }; pickups = [];
   collected = 0; drops = []; rocks = []; strikes = []; showers = []; showerT = 2; parts = []; texts = []; camX = 0; warp = 0; nextMsg = 0; lt = 0;
-  newHero(); genBG(); hero.inv = 1; say('Press SPACE to jump over gaps!', 3.5);
+  newHero(); genBG(); hero.inv = 1; say(L.hint || 'Press SPACE to jump over gaps!', 3.5);
+}
+function spawnAtoms(x, y, n) {
+  for (let i = 0; i < n; i++) pickups.push({ x, y, vx: rnd(-220, 220), vy: rnd(-300, -80), age: 0, ph: rnd(0, 6) });
+  burst(x, y, 14, ['#7df9ff', '#b57bff', '#fff']);
 }
 function say(s, d = 1.8) { hero.say = s; hero.sayT = d; }
 function floatText(x, y, s, c = '#fff') { texts.push({ x, y, s, c, t: 0 }); }
@@ -201,7 +221,7 @@ function burst(x, y, n, cols) {
 }
 
 // ---------- world play ----------
-const hit = (h, p) => h.x - 17 < p.x + p.w && h.x + 17 > p.x && h.y - 70 < p.y + p.h && h.y > p.y;
+const hit = (h, p) => h.x - 17 < p.x + p.w && h.x + 17 > p.x && h.y - (h.hh || 70) < p.y + p.h && h.y > p.y;
 
 function hurt(fromX) {
   const h = hero;
@@ -226,13 +246,13 @@ function fallPit() {
 function gameOver(kind) { go = { kind, t: CONTINUE_SECS, msg: 0 }; state = 'gameover'; }
 function doContinue() {
   if (!go) return;
-  if (gold < CONTINUE_COST) { go.msg = 1.2; sfx.ouch(); return; }
-  gold -= CONTINUE_COST; sfx.flag();
+  if (atoms < CONTINUE_COST) { go.msg = 1.2; sfx.ouch(); return; }
+  atoms -= CONTINUE_COST; sfx.flag();
   if (go.kind === 'world') { state = 'play'; respawn(); } else { state = 'fly'; restartFlight(); }
   go = null;
 }
 function restartFlight() { const f = fly; f.dead = false; f.hp = 3; f.p = f.ck * f.dur; f.objs = []; f.bul = []; f.inv = 2; f.x = 140; f.y = H / 2; f.spawn = 1.5; f.say = 'Okay, one more try!'; f.sayT = 2; }
-function restartGame() { go = null; gold = START_GOLD; deaths = 0; paused = false; if (GAMEOVER_RESTART === 'level') { startLevel(lvl); } else showFact(0); }
+function restartGame() { go = null; atoms = START_ATOMS; deaths = 0; paused = false; if (GAMEOVER_RESTART === 'level') { startLevel(lvl); } else showFact(0); }
 function enterWormhole() { if (state !== 'play') return; state = 'warp'; warp = 0; sfx.warp(); }
 
 function updatePlay(dt) {
@@ -274,18 +294,22 @@ function updatePlay(dt) {
   if (!h.dead) {
     const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD, jump = keys.ArrowUp || keys.KeyW || keys.Space;
     const mx = (right ? 1 : 0) - (left ? 1 : 0);
+    const down = keys.ArrowDown || keys.KeyS;
+    if (down && (h.on || h.crouch)) h.crouch = true;
+    else if (h.crouch) { h.hh = 70; if (!plats.some(p => hit(h, p))) h.crouch = false; }   // only stand up if there is room
+    h.hh = h.crouch ? 38 : 70;
     if (mx) { h.face = mx; h.walk += dt * 14; }
     if (h.on && (h.on.dx || h.on.dy)) { h.x += h.on.dx; h.y += h.on.dy; }
     if (jump && !h.jp) h.buf = .12; h.jp = jump; h.buf -= dt; h.coy -= dt;
     if (h.buf > 0 && h.coy > 0) { h.vy = -jv; h.buf = 0; h.coy = 0; h.jumping = true; sfx.jump(); }
     if (!jump && h.vy < -jv * .45 && h.jumping) h.vy = -jv * .45;
     h.vy = Math.min(1100, h.vy + gv * dt);
-    const vx = mx * 290 + h.kb + wind * (h.on ? .6 : 1); h.kb *= .9;
+    const vx = mx * (h.crouch ? 130 : 290) + h.kb + wind * (h.on ? .6 : 1); h.kb *= .9;
     h.x += vx * dt;
     for (const p of plats) if (hit(h, p)) { if (vx > 0 || (vx === 0 && h.x < p.x + p.w / 2)) h.x = p.x - 17; else h.x = p.x + p.w + 17; }
     h.y += h.vy * dt; h.on = null;
     for (const p of plats) if (hit(h, p)) {
-      if (h.vy >= 0) { h.y = p.y; h.vy = 0; h.on = p; h.coy = .1; h.jumping = false; } else { h.y = p.y + p.h + 70; h.vy = 0; }
+      if (h.vy >= 0) { h.y = p.y; h.vy = 0; h.on = p; h.coy = .1; h.jumping = false; } else { h.y = p.y + p.h + h.hh; h.vy = 0; }
     }
     h.x = clamp(h.x, 20, L.width - 20);
     if (h.y > H + 200) fallPit();
@@ -297,6 +321,14 @@ function updatePlay(dt) {
   camX += (clamp(h.x - W * .4, 0, L.width - W) - camX) * Math.min(1, dt * 6);
   // checkpoints & items & wormhole
   for (const c of cps) if (!c.on && h.x > c.x && !h.dead) { c.on = true; cp = { x: c.x, y: c.y }; floatText(c.x, c.y - 120, 'Checkpoint!', '#7CFC00'); sfx.flag(); }
+  for (const a of pickups) {
+    a.age += dt;
+    const dx = h.x - a.x, dy = (h.y - 40) - a.y, d = Math.hypot(dx, dy) || 1;
+    if (a.age < .35) { a.x += a.vx * dt; a.y += a.vy * dt; a.vx *= .94; a.vy *= .94; }
+    else if (!h.dead) { const sp = 380 + Math.max(0, 300 - d); a.x += dx / d * sp * dt; a.y += dy / d * sp * dt; }   // atoms zoom toward Ayaan
+    if (!h.dead && d < 30 && a.age > .2) { a.got = true; atoms++; sfx.atom(); burst(a.x, a.y, 6, ['#7df9ff', '#fff', '#b57bff']); floatText(h.x, h.y - 110, '+1', '#7df9ff'); }
+  }
+  pickups = pickups.filter(a => !a.got);
   for (const it of items) if (!it.got && !h.dead && Math.hypot(it.x - h.x, it.y - (h.y - 35)) < 36) {
     it.got = true; collected++; sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']);
     floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) { say('Wormhole unlocked!', 2.2); }
@@ -308,23 +340,23 @@ function updatePlay(dt) {
   // enemies
   for (const e of enemies) {
     if (e.dead) { e.vy += 1500 * dt; e.cx += e.vx * dt; e.cy += e.vy * dt; e.rot += dt * 14; continue; }
-    e.cx = e.ox + Math.sin(t * (e.fly ? 1.1 : .9) + e.ph) * e.r; e.cy = e.fly ? e.y + Math.sin(t * 2 + e.ph) * 40 : e.y;
+    e.cx = e.ox + Math.sin(t * (e.low ? 1.4 * e.low : e.fly ? 1.1 : .9) + e.ph) * e.r; e.cy = e.fly ? e.y + Math.sin(t * 2 + e.ph) * (e.low ? 6 : 40) : e.y;
     const cy = e.fly ? e.cy : e.cy - 28;
-    if (!h.dead && Math.abs(h.x - e.cx) < 17 + 26 && h.y - 70 < cy + 26 && h.y > cy - 26) {
-      if (h.vy > 150 && h.y < cy + 5) { e.dead = true; e.vy = -500; e.vx = rnd(-200, 200); h.vy = -jv * .7; h.jumping = false; sfx.boing(); floatText(e.cx, cy - 40, pick(['BOING!', 'SPLAT!', 'BONK!', 'POOF!']), '#ffd93d'); burst(e.cx, cy, 10, ['#fff', '#ffd93d']); if (Math.random() < .3) say(pick(L.quips)); }
+    if (!h.dead && Math.abs(h.x - e.cx) < 17 + 26 && h.y - h.hh < cy + 26 && h.y > cy - 26) {
+      if (h.vy > 150 && h.y < cy + 5) { e.dead = true; e.vy = -500; e.vx = rnd(-200, 200); h.vy = -jv * .7; h.jumping = false; sfx.boing(); spawnAtoms(e.cx, cy, 2); floatText(e.cx, cy - 75, 'ATOMS!', '#7df9ff'); floatText(e.cx, cy - 40, pick(['BOING!', 'SPLAT!', 'BONK!', 'POOF!']), '#ffd93d'); burst(e.cx, cy, 10, ['#fff', '#ffd93d']); if (Math.random() < .3) say(pick(L.quips)); }
       else hurt(e.cx);
     }
   }
   // vents
   for (const v of (L.vents || [])) {
     const c = (t + v.ph) % v.per; v.on = c < v.per * .4; v.warn = !v.on && c > v.per * .4 + (v.per * .6 - .8);
-    if (v.on && !h.dead && Math.abs(h.x - v.x) < 17 + 24 && h.y > v.y - 150 && h.y - 70 < v.y) hurt(v.x);
+    if (v.on && !h.dead && Math.abs(h.x - v.x) < 17 + 24 && h.y > v.y - 150 && h.y - h.hh < v.y) hurt(v.x);
   }
   // rain
   for (const d of drops) {
     d.y += d.vy * dt;
     for (const p of plats) if (d.x > p.x && d.x < p.x + p.w && d.y > p.y && d.y < p.y + p.h) { d.dead = true; if (p.y > 0) burst(d.x, p.y, 2, ['#b6ff3b']); break; }
-    if (!h.dead && Math.abs(d.x - h.x) < 17 + 3 && d.y > h.y - 70 && d.y < h.y) { d.dead = true; hurt(d.x); }
+    if (!h.dead && Math.abs(d.x - h.x) < 17 + 3 && d.y > h.y - h.hh && d.y < h.y) { d.dead = true; hurt(d.x); }
   }
   drops = drops.filter(d => !d.dead && d.y < H + 30 && d.x > camX - 80 && d.x < camX + W + 80);
   // falling space rocks
@@ -340,7 +372,7 @@ function updatePlay(dt) {
     if (k.p) k.y = k.p.y;
     if (k.warn > 0) { k.warn -= dt; if (k.warn <= 0) { sfx.boom(); shake = Math.max(shake, 4); } continue; }
     k.on += dt;
-    const hitX = Math.abs(h.x - k.x) < (k.type === 'bolt' ? 39 : 43), inY = k.type === 'bolt' ? true : (h.y > k.y - 170 && h.y - 70 < k.y);
+    const hitX = Math.abs(h.x - k.x) < (k.type === 'bolt' ? 39 : 43), inY = k.type === 'bolt' ? true : (h.y > k.y - 170 && h.y - h.hh < k.y);
     if (hitX && inY && !h.dead && k.on < k.dur) hurt(k.x);
   }
   strikes = strikes.filter(k => k.on < k.dur);
@@ -351,7 +383,7 @@ function updateWarp(dt) { warp += dt; if (warp > 1.4) { if (lvl === LEVELS.lengt
 // ---------- rocket flight ----------
 function startFly(i) {
   state = 'fly'; parts = []; texts = [];
-  fly = { from: i, to: i + 1, d: i, dur: Math.min(45, 20 + i * 3), p: 0, x: 140, y: H / 2, hp: 3, inv: 1.5, objs: [], bul: [], spawn: 1.2, cd: 0, dead: false, dtm: 0, ck: 0, ex: 0, ey: 0, evx: 0, evy: 0, rot: 0, say: 'Hold on tight!', sayT: 2 };
+  fly = { from: i, to: i + 1, d: i, dur: Math.min(45, 20 + i * 3), p: 0, x: 140, y: H / 2, hp: 3, inv: 1.5, objs: [], bul: [], spawn: 1.2, atomT: 1.5, cd: 0, dead: false, dtm: 0, ck: 0, ex: 0, ey: 0, evx: 0, evy: 0, rot: 0, say: 'Hold on tight!', sayT: 2 };
   genBG();
 }
 function spawnObj() {
@@ -374,11 +406,16 @@ function updateFly(dt) {
   const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   f.x = clamp(f.x + mx * 340 * dt, 60, 520); f.y = clamp(f.y + my * 340 * dt, 50, H - 50);
   f.cd -= dt; if ((keys.KeyX || keys.Space || mouse.down) && f.cd <= 0) { f.cd = .22; f.bul.push({ x: f.x + 50, y: f.y }); sfx.pew(); }
+  f.atomT -= dt; if (f.atomT <= 0) { f.atomT = rnd(1.5, 2.6); f.objs.push({ k: 'atom', x: W + 40, y: rnd(60, H - 60), vx: -(200 + Math.min(f.d, 6) * 20), vy: 0, r: 16, hp: 1, rot: 0, rv: 0 }); }
   f.spawn -= dt; if (f.spawn <= 0) { spawnObj(); f.spawn = Math.max(.3, .95 - Math.min(f.d, 5) * .12) * rnd(.7, 1.2); }
   for (const b of f.bul) b.x += 800 * dt; f.bul = f.bul.filter(b => b.x < W + 40);
   for (const o of f.objs) {
     o.x += o.vx * dt; o.rot += o.rv * dt;
     if (o.k === 'junk') { o.ph += dt * 3; o.y = o.base + Math.sin(o.ph) * 60; } else o.y += o.vy * dt;
+    if (o.k === 'atom') {
+      if (!o.dead && Math.hypot(o.x - f.x, o.y - f.y) < o.r + 34) { o.dead = true; atoms++; sfx.atom(); burst(o.x, o.y, 6, ['#7df9ff', '#fff', '#b57bff']); floatText(o.x, o.y - 24, '+1', '#7df9ff'); }
+      continue;
+    }
     for (const b of f.bul) if (!b.dead && !o.dead && Math.hypot(b.x - o.x, b.y - o.y) < o.r + 8) {
       b.dead = true; o.hp--; burst(b.x, b.y, 4, ['#fff', '#ffd93d']);
       if (o.hp <= 0) { o.dead = true; sfx.boom(); burst(o.x, o.y, 14, ['#fff', '#ffd93d', '#ff9f1c']); floatText(o.x, o.y - 30, pick(['BOOM!', 'POW!', 'KABLOOEY!', 'ZAP!']), '#ffd93d'); }
@@ -497,6 +534,21 @@ function drawChasm() {
   ctx.fillStyle = g; ctx.fillRect(0, GY + 20, W, H - GY - 20);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(i * 90 + 10, GY + 20); ctx.lineTo(i * 90 + 40, GY + 20); ctx.lineTo(i * 90 + 25, GY + 20 + 24 + (i % 3) * 14); ctx.fill(); }
 }
+function drawAtom(x, y, r = 16, ph = 0) {
+  ctx.save(); ctx.translate(x, y);
+  const g = ctx.createRadialGradient(0, 0, r * .2, 0, 0, r * 2.2); g.addColorStop(0, 'rgba(125,249,255,.55)'); g.addColorStop(1, 'rgba(125,249,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 2.2, 0, 7); ctx.fill();                       // glow
+  for (let i = 0; i < 3; i++) {                                                                       // three spinning orbits with electrons
+    ctx.save(); ctx.rotate(i * Math.PI / 3 + t * .8 + ph);
+    ctx.strokeStyle = ['rgba(125,249,255,.9)', 'rgba(181,123,255,.9)', 'rgba(255,255,255,.85)'][i]; ctx.lineWidth = Math.max(1.5, r * .1);
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.5, r * .55, 0, 0, 7); ctx.stroke();
+    const a = t * 4 + i * 2.1 + ph * 3; circ(Math.cos(a) * r * 1.5, Math.sin(a) * r * .55, Math.max(2, r * .17), ['#7df9ff', '#d9b3ff', '#fff'][i]);
+    ctx.restore();
+  }
+  const pulse = 1 + Math.sin(t * 6 + ph) * .1;                                                        // pulsing nucleus
+  circ(0, 0, r * .5 * pulse, '#ffd0d8'); circ(-r * .12, -r * .1, r * .22, '#ff5d7a'); circ(r * .14, r * .1, r * .2, '#4d96ff'); circ(r * .02, -r * .18, r * .15, '#ff5d7a');
+  ctx.restore();
+}
 function drawPlat(p) {
   if (p.x - camX > W + 20 || p.x + p.w - camX < -20) return;
   const x = p.x;   // already inside the camera translate
@@ -511,6 +563,7 @@ function drawSuitAyaan(h, scale = 1) {
   ctx.save(); ctx.translate(h.x, h.y); ctx.scale(scale, scale);
   if (!h.dead) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 3, 24, 6, 0, 0, 7); ctx.fill(); if (h.inv > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = .4; }
   else { ctx.translate(0, -40); ctx.rotate(h.rot); ctx.translate(0, 40); }
+  if (h.crouch) ctx.scale(1.12, .62);
   ctx.scale(h.face, 1);
   const air = h.on === null && !h.dead && h.y < 449, sw = air ? 10 : Math.sin(h.walk) * 10;
   ctx.fillStyle = '#e4eaf2'; rr(-14 + sw, -24, 12, 24, 5); ctx.fill(); rr(2 - sw, -24, 12, 24, 5); ctx.fill();
@@ -572,6 +625,7 @@ function drawWorld() {
   const wx = L.wh.x, wy = L.wh.y - 75, open = collected >= L.need;
   for (let i = 0; i < 6; i++) { ctx.save(); ctx.translate(wx, wy); ctx.rotate(t * (open ? 2.5 : .6) * (i % 2 ? 1 : -1) + i); ctx.strokeStyle = open ? ['#7df9ff', '#b57bff', '#fff'][i % 3] : '#555a66'; ctx.lineWidth = 5; ctx.globalAlpha = .9 - i * .1; ctx.beginPath(); ctx.ellipse(0, 0, 62 - i * 9, 36 - i * 5, i * .5, 0, 5.2); ctx.stroke(); ctx.restore(); }
   circ(wx, wy, 14, open ? '#fff' : '#222'); if (!open) txt('🔒', wx, wy - 6, 22);
+  for (const a of pickups) drawAtom(a.x, a.y, 13, a.ph);
   for (const it of items) if (!it.got) { emoji(L.itemE, it.x, it.y + Math.sin(t * 3 + it.ph) * 6, 34, Math.sin(t * 2 + it.ph) * .2); }
   for (const e of enemies) {
     const cy = e.fly ? e.cy : e.cy - 28;
@@ -630,28 +684,29 @@ function drawHUD() {
 function drawTopBar() {
   ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(PB.x, PB.y, PB.w, PB.h, 10); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.fillRect(PB.x + 14, PB.y + 9, 6, 18); ctx.fillRect(PB.x + 26, PB.y + 9, 6, 18);
-  txt('🪙 ' + gold, W / 2 - 75, 24, 22, '#ffd93d', 'right');
+  drawAtom(W / 2 - 150, 24, 9, 0); txt(String(atoms), W / 2 - 75, 24, 22, '#7df9ff', 'right');
 }
 function drawPause() {
   ctx.fillStyle = 'rgba(0,0,20,.65)'; ctx.fillRect(0, 0, W, H);
   txt('PAUSED', W / 2, 190, 90, '#ffd93d');
   ctx.fillStyle = '#2ecc71'; rr(BTN_RESUME.x, BTN_RESUME.y, BTN_RESUME.w, BTN_RESUME.h, 16); ctx.fill(); txt('▶ Resume', W / 2, BTN_RESUME.y + 29, 30);
   txt('Press P, Esc or Enter to resume', W / 2, 400, 22);
+  txt('Arrows/WASD move  ·  Space jump  ·  Down/S crouch', W / 2, 440, 20, '#9fb3c8');
 }
 function drawGameOver() {
   ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, 0, W, H);
   txt('GAME OVER', W / 2, 90, 84, '#ff4d6d');
-  txt('Continue for ' + CONTINUE_COST + ' 🪙 ?', W / 2, 165, 40);
+  txt('Continue for ' + CONTINUE_COST + ' atoms?', W / 2, 165, 40);
   const secs = Math.max(0, Math.ceil(go.t)), low = go.t <= 3;
   ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(W / 2, 255, 50, 0, 7); ctx.stroke();
   ctx.strokeStyle = low ? '#ff4d6d' : '#7df9ff'; ctx.beginPath(); ctx.arc(W / 2, 255, 50, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0, go.t / CONTINUE_SECS)); ctx.stroke();
   txt(String(secs), W / 2, 255, 56, low ? '#ff4d6d' : '#fff');
-  const can = gold >= CONTINUE_COST;
+  const can = atoms >= CONTINUE_COST;
   ctx.fillStyle = can ? '#2ecc71' : '#555'; rr(BTN_CONT.x, BTN_CONT.y, BTN_CONT.w, BTN_CONT.h, 16); ctx.fill(); txt('Continue (Enter)', BTN_CONT.x + BTN_CONT.w / 2, BTN_CONT.y + 33, 26);
   ctx.fillStyle = '#c0392b'; rr(BTN_QUIT.x, BTN_QUIT.y, BTN_QUIT.w, BTN_QUIT.h, 16); ctx.fill(); txt('Give up (Esc)', BTN_QUIT.x + BTN_QUIT.w / 2, BTN_QUIT.y + 33, 26);
-  txt('You have ' + gold + ' 🪙', W / 2, 450, 30, '#ffd93d');
-  txt(can ? 'If time runs out, you go back to the start!' : 'Not enough gold! Back to the start in ' + secs + '...', W / 2, 495, 20, can ? '#fff' : '#ff9a9a');
-  if (go.msg > 0) txt('Need ' + CONTINUE_COST + ' gold!', W / 2, 325 + Math.sin(t * 40) * 4, 30, '#ff4d6d');
+  drawAtom(W / 2 - 120, 450, 14, 0); txt('You have ' + atoms + ' atoms', W / 2 + 15, 450, 30, '#7df9ff');
+  txt(can ? 'If time runs out, you go back to the start!' : 'Not enough atoms! Back to the start in ' + secs + '...', W / 2, 495, 20, can ? '#fff' : '#ff9a9a');
+  if (go.msg > 0) txt('Need ' + CONTINUE_COST + ' atoms!', W / 2, 325 + Math.sin(t * 40) * 4, 30, '#ff4d6d');
 }
 function drawWarp() {
   drawWorld(); const k = Math.min(1, warp / 1.4);
@@ -667,6 +722,7 @@ function drawFly() {
     ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
     if (o.k === 'rock') { circ(0, 0, o.r, '#8a8fa3'); circ(-o.r * .3, -o.r * .2, o.r * .25, '#6c7185'); circ(o.r * .3, o.r * .3, o.r * .18, '#6c7185'); if (o.hp > 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, o.r + 4, 0, 7); ctx.stroke(); } }
     else if (o.k === 'comet') { ctx.rotate(-o.rot); ctx.fillStyle = 'rgba(120,200,255,.5)'; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(90, 0); ctx.lineTo(0, 14); ctx.fill(); circ(0, 0, 16, '#e8fbff'); }
+    else if (o.k === 'atom') { ctx.restore(); drawAtom(o.x, o.y + Math.sin(t * 3 + o.x * .02) * 4, 16, o.x * .01); continue; }
     else { ctx.restore(); emoji('🛰️', o.x, o.y, 54, Math.sin(o.ph) * .4); continue; }
     ctx.restore();
   }
@@ -707,7 +763,7 @@ function drawTitle() {
   drawRocket(W / 2 + Math.sin(t * 1.5) * 40, 300 + Math.cos(t * 2) * 15, 2);
   txt('Mars · Venus · Saturn · Jupiter · Sun · UY Scuti · Stephenson 2-18 · Black Hole', W / 2, 395, 18, '#fff');
   txt('Press ENTER or click to start!', W / 2, 450 + Math.sin(t * 5) * 5, 34, '#fff');
-  txt('Testing: keys 1-9 = jump to a world. In a world: L = go to wormhole, K = skip to the rocket flight, G = +10 gold. Pause: P or Esc', W / 2, 515, 14, '#9fb3c8');
+  txt('Testing: keys 1-9 = jump to a world. In a world: L = go to wormhole, K = skip to the rocket flight, G = +10 atoms. Pause: P or Esc', W / 2, 515, 14, '#9fb3c8');
 }
 
 // ---------- loop ----------
