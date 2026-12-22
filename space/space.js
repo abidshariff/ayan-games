@@ -116,13 +116,13 @@ const LEVELS = [
     quips: ['Rings, rings everywhere!', 'Don\'t look down!', 'Watch out for space rocks!', 'This is out of this world!'],
     facts: ['Saturn\'s rings are made of billions of chunks of ice and rock.', 'Saturn is so light it would float in a giant bathtub of water!', 'Saturn has over 140 moons. That\'s a lot of moons!'] },
   { name: 'Jupiter', bg: 'jupiter', emoji: '🟠', gravityText: '250%', g: 2600, jump: 900, width: 4400, need: 6, itemE: '⚡', itemName: 'storm sparks', hazard: 'bolt',
-    sky: ['#4a2a1a', '#d9a066'], pc: ['#8a5a3a', '#e0b080'], chasm: ['#3a1c0c', '#050202'], start: { x: 80, y: 450 }, wh: { x: 4200, y: 450 },
-    plats: [G(0, 450, 650), G(790, 450, 320), F(900, 330, 120), G(1250, 450, 300), F(1380, 320, 130), G(1700, 450, 260), G(2100, 450, 300), F(2160, 330, 120),
+    sky: ['#4a2a1a', '#d9a066'], pc: ['#8a5a3a', '#e0b080'], chasm: ['#3a1c0c', '#050202'], start: { x: 80, y: 450 }, wh: { x: 4200, y: 450 }, fz: { x0: 1750, x1: 2540 },
+    plats: [G(0, 450, 650), G(790, 450, 320), F(900, 330, 120), G(1250, 450, 500), F(1380, 320, 130),
       G(2540, 450, 240), F(2580, 320, 110), G(2920, 450, 300), G(3360, 450, 260), F(3440, 330, 120), G(3760, 450, 640)],
-    items: [[960, 290], [1440, 280], [2220, 290], [2635, 280], [3500, 290], [3050, 410]],
-    enemies: [{ x: 950, y: 450, r: 100, e: '🌪️' }, { x: 1400, y: 450, r: 100, e: '🌪️' }, { x: 2250, y: 450, r: 110, e: '🌪️' }, { x: 3070, y: 450, r: 110, e: '🌪️' },
+    items: [[960, 290], [1440, 280], [2150, 200], [2635, 280], [3500, 290], [3050, 410]],
+    enemies: [{ x: 950, y: 450, r: 100, e: '🌪️' }, { x: 1400, y: 450, r: 100, e: '🌪️' }, { x: 1950, y: 330, r: 90, e: '⛈️', fly: 1 }, { x: 2200, y: 400, r: 90, e: '⛈️', fly: 1 }, { x: 2400, y: 220, r: 80, e: '⛈️', fly: 1 }, { x: 3070, y: 450, r: 110, e: '🌪️' },
       { x: 4000, y: 450, r: 150, e: '🌪️' }, { x: 1800, y: 250, r: 150, e: '⛈️', fly: 1 }, { x: 2950, y: 250, r: 150, e: '⛈️', fly: 1 }],
-    cps: [{ x: 1300, y: 450 }, { x: 2150, y: 450 }, { x: 2980, y: 450 }, { x: 3800, y: 450 }],
+    cps: [{ x: 1300, y: 450 }, { x: 1700, y: 450 }, { x: 2600, y: 450 }, { x: 2980, y: 450 }, { x: 3800, y: 450 }],
     quips: ['I feel so heavy!', 'Zap! Lightning!', 'Giant storm, tiny Ayaan!', 'Don\'t get zapped!'],
     facts: ['Jupiter is the biggest planet: over 1,300 Earths could fit inside it!', 'Its Great Red Spot is a giant storm bigger than Earth, and it has raged for hundreds of years.', 'Gravity here is about 2.5 times Earth\'s, so you feel super heavy, and lightning strikes from the sky!'] },
   { name: 'The Sun', bg: 'sun', emoji: '☀️', gravityText: '2800%', g: 3000, jump: 950, width: 4400, need: 6, itemE: '🔆', itemName: 'sun shards', hazard: 'flare',
@@ -180,7 +180,7 @@ const LOWS = {
   'The Sun': { e: '☄️', list: [[500, 370, 130, 1.1], [1420, 370, 110, 1.15], [2230, 370, 100, 1.15], [3010, 370, 100, 1.2], [3900, 370, 150, 1.2]] },
   'UY Scuti': { e: '☄️', list: [[920, 340, 70, 1.2], [1740, 350, 70, 1.2], [2540, 250, 70, 1.25], [3360, 270, 70, 1.25], [4300, 350, 150, 1.3]] },
   'Stephenson 2-18': { e: '☄️', list: [[1460, 260, 50, 1.25], [2495, 280, 40, 1.3], [3170, 320, 50, 1.3], [3885, 340, 60, 1.3], [4300, 350, 140, 1.35]] },
-  'Sagittarius A*': { e: '🛸', list: [[300, 370, 120, 1.25], [1725, 270, 40, 1.3], [2775, 260, 40, 1.35], [3105, 310, 40, 1.35], [4300, 350, 150, 1.4]] },
+  'Sagittarius A*': { e: '🛸', list: [[2775, 260, 40, 1.2], [3105, 310, 40, 1.2], [4300, 350, 150, 1.25]] },
   'Edge of the Universe': { e: '🛸', list: [[1840, 320, 60, 1.35], [2200, 320, 50, 1.4], [3170, 320, 50, 1.4], [4260, 370, 90, 1.45], [4650, 370, 100, 1.5]] },
 };
 for (const [n, d] of Object.entries(LOWS)) {
@@ -188,17 +188,57 @@ for (const [n, d] of Object.entries(LOWS)) {
   for (const [x, y, r, sp] of d.list) lv.enemies.push({ x, y, r, e: d.e, fly: 1, low: sp });
   lv.hint = lv.hint || 'Crouch (Down or S) under the low flyers!';
 }
+// Sagittarius A*: pitch black. Previews flash the next danger for 2 seconds, then it goes dark again.
+{
+  const sg = LEVELS.find(l => l.name === 'Sagittarius A*');
+  Object.assign(sg, { dark: true, hint: 'Pitch black! Watch the flashes: they show what is coming.',
+    wells: [{ x: 1890, y: 470, r: 150 }, { x: 2940, y: 470, r: 150 }, { x: 3910, y: 470, r: 150 }], wellPull: 600, lightR: 135, pullAmp: 100, warpSlow: .65, rockRate: .3,
+    warps: [{ x0: 1250, x1: 1650 }, { x0: 3300, x1: 3700 }] });
+  sg.plats.forEach((p, i) => { if ((p.x === 1650 || p.x === 2700 || p.x === 3660) && !p.mx) p.van = { per: 4, ph: i * 1.3, on: .75 }; });
+  for (const [x, y] of [[2400, 300], [3300, 280], [4200, 300]]) sg.enemies.push({ x, y, r: 100, e: '', fly: 1, eater: 1 });
+}
+// Jupiter has no ground: Ayaan flies through clouds, hold Space to rise. The Great Red Spot is the last big part.
+const FLYING_JUPITER = false;   // set to true for the flying Jupiter (Great Red Spot) version
+if (FLYING_JUPITER) {
+  const jup = LEVELS.find(l => l.name === 'Jupiter');
+  let seed = 20261221; const R = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, rr2 = (a, b) => a + R() * (b - a);
+  const GRS0 = 9000, EYE0 = 11800, EYE1 = 12700, END = 15800;
+  let peaks = [], foes = [], sparks = [], k = 0, x = 900;
+  const cps = [{ x: 3200, y: 270 }, { x: 6800, y: 270 }, { x: GRS0, y: 270 }, { x: EYE0, y: 270 }, { x: EYE1 + 300, y: 270 }];
+  while (x < END - 500) {
+    if (x > EYE0 - 300 && x < EYE1 + 300) { x += 300; continue; }          // the calm eye: nothing in the way
+    const sect = x < 5200 ? 0 : x < GRS0 ? 1 : x < EYE0 ? 2 : 3, gap = [260, 230, 215, 195][sect], cy = rr2(190, 350), kind = R();
+    if (kind < .6) {                                                      // a gate: peak below + hanging cloud above, fly through the gap
+      peaks.push({ x, w: 230, h: H - (cy + gap / 2), from: 'bottom' }, { x, w: 230, h: cy - gap / 2, from: 'top' });
+      sparks.push([x, cy]);
+    } else if (kind < .8) { for (let i = 0; i < 3; i++) peaks.push({ x: x + i * 150, w: 220, h: rr2(170, 300), from: 'bottom' }); }   // a mountain range
+    else { for (let i = 0; i < 2; i++) peaks.push({ x: x + i * 170, w: 230, h: rr2(150, 270), from: 'top' }); }                       // hanging storm clouds
+    if (sect >= 1 && R() < .65) foes.push({ x: x + rr2(260, 340), y: rr2(140, 400), r: 0, e: '⛈️', fly: 1 });
+    x += rr2(450, 580) - sect * 40; k++;
+  }
+  for (let i = 0; i < 6; i++) sparks.push([EYE0 + 120 + i * 130, 270 + Math.sin(i * 1.7) * 90]);   // the eye is full of sparks
+  const near = o => cps.some(c => o.x > c.x - 250 && o.x < c.x + 300);
+  peaks = peaks.filter(o => !near(o)); foes = foes.filter(o => !near(o));
+  const winds = [], dirs = [{ l: 'DOWNDRAFT ↓', ax: 0, ay: 650 }, { l: 'UPDRAFT ↑', ax: 0, ay: -650 }, { l: 'HEADWIND ←', ax: -120, ay: 0 }, { l: 'TAILWIND →', ax: 110, ay: 0 }];
+  let wi = 0; for (let wx = GRS0 + 300; wx < EYE0 - 400; wx += 800) winds.push({ x0: wx, x1: wx + 450, label: dirs[wi % 4].l, ax: dirs[wi % 4].ax, ay: dirs[wi++ % 4].ay });
+  for (let wx = EYE1 + 600; wx < END - 500; wx += 650) winds.push({ x0: wx, x1: wx + 400, label: dirs[wi % 4].l, ax: dirs[wi % 4].ax, ay: dirs[wi++ % 4].ay });
+  Object.assign(jup, { flight: true, gravityText: 'FLYING', width: END + 500, need: 5, speed: 250, grs0: GRS0, eye0: EYE0, eye1: EYE1,
+    start: { x: 150, y: 270 }, wh: { x: END, y: 345 }, plats: [], peaks, winds, items: sparks, enemies: foes, cps,
+    hint: 'No ground here! Hold SPACE to fly up, let go to sink. LEFT to fly back, RIGHT to speed up. Collect 5 sparks!',
+    quips: ['Whoa, I am flying!', 'Cloud mountains!', 'Is that the Great Red Spot?', 'Hold on tight!'],
+    facts: jup.facts.slice(0, 2).concat(['Jupiter has no ground, only clouds. Ayaan has to FLY through its giant storm, the Great Red Spot!']) });
+}
 const PLANETS = ['Mars', 'Venus', 'Saturn', 'Jupiter', 'The Sun', 'UY Scuti', 'Stephenson 2-18', 'Sagittarius A*', 'Edge of the Universe'];
 
 // ---------- state ----------
 const START_ATOMS = 15, CONTINUE_COST = 5, CONTINUE_SECS = 10;
 const GAMEOVER_RESTART = 'game';   // 'game' = back to Mars after Game Over; 'level' = restart the current level
-let pickups = [], paused = false, atoms = START_ATOMS, go = null, showers = [], showerT = 2;
+let flightFail = 0, spots = [], darkCv = null, darkCtx = null, pickups = [], paused = false, atoms = START_ATOMS, go = null, showers = [], showerT = 2;
 let state = 'title', lvl = 0, L = LEVELS[0], t = 0, shake = 0, deaths = 0, camX = 0, collected = 0, factIdx = 0, warp = 0, nextMsg = 0, msgT = 0, lt = 0;
 let hero, plats = [], items = [], enemies = [], cps = [], cp = { x: 80, y: 450 }, drops = [], rocks = [], strikes = [], windDir = 1, parts = [], texts = [], bgd = {}, fly = null;
 
 function newHero() {
-  hero = { hh: 70, crouch: false, x: cp.x, y: cp.y, vx: 0, vy: 0, kb: 0, face: 1, hp: 3, inv: 0, dead: false, dt: 0, rot: 0, on: null, coy: 0, buf: 0, jp: false, jumping: false, walk: 0, say: '', sayT: 0 };
+  hero = { lightMul: 1, hh: 70, crouch: false, x: cp.x, y: cp.y, vx: 0, vy: 0, kb: 0, face: 1, hp: 3, inv: 0, dead: false, dt: 0, rot: 0, on: null, coy: 0, buf: 0, jp: false, jumping: false, walk: 0, say: '', sayT: 0 };
 }
 function showFact(i) { factIdx = i; state = 'fact'; sfx.win(); }
 function startLevel(i) {
@@ -206,9 +246,19 @@ function startLevel(i) {
   plats = L.plats.map(p => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0 }));
   items = L.items.map(([x, y]) => ({ x, y, got: false, ph: rnd(0, 6) }));
   enemies = L.enemies.map(e => ({ ...e, ox: e.x, cx: e.x, cy: e.y, dead: false, ph: rnd(0, 6), vx: 0, vy: 0, rot: 0 }));
-  cps = L.cps.map(c => ({ ...c, on: false })); cp = { x: L.start.x, y: L.start.y }; pickups = [];
+  cps = L.cps.map(c => ({ ...c, on: false })); cp = { x: L.start.x, y: L.start.y }; pickups = []; flightFail = 0; spots = L.dark ? buildSpots() : [];
   collected = 0; drops = []; rocks = []; strikes = []; showers = []; showerT = 2; parts = []; texts = []; camX = 0; warp = 0; nextMsg = 0; lt = 0;
   newHero(); genBG(); hero.inv = 1; say(L.hint || 'Press SPACE to jump over gaps!', 3.5);
+}
+function buildSpots() {
+  const out = [], add = (x, y, r, kind) => out.push({ x, y, r, kind, seen: false, tp: 0 });
+  for (const e of L.enemies) { if (e.low) add(e.x, e.y, e.r + 80, 'flyer'); else if (e.eater) add(e.x, e.y, 150, 'eater'); }
+  for (const w of L.wells || []) add(w.x, w.y - 90, w.r + 30, 'well');
+  for (const z of L.warps || []) add((z.x0 + z.x1) / 2, 330, (z.x1 - z.x0) / 2 + 40, 'warp');
+  for (const q of plats) if (q.van) add(q.x + q.w / 2, q.y, q.w / 2 + 80, 'plat');
+  const sp = plats.map(q => ({ a: q.bx - q.mx, b: q.bx + q.w + q.mx })).sort((u, v) => u.a - v.a); let reach = sp[0].b;
+  for (const q of sp) { if (q.a > reach + 140) add((reach + q.a) / 2, GY - 40, (q.a - reach) / 2 + 70, 'gap'); reach = Math.max(reach, q.b); }
+  return out.sort((u, v) => u.x - v.x);
 }
 function spawnAtoms(x, y, n) {
   for (let i = 0; i < n; i++) pickups.push({ x, y, vx: rnd(-220, 220), vy: rnd(-300, -80), age: 0, ph: rnd(0, 6) });
@@ -237,6 +287,7 @@ function die() {
 function respawn() {
   const h = hero; h.hp = 3; h.dead = false; h.x = cp.x; h.y = cp.y; h.vx = h.vy = h.kb = 0; h.rot = 0; h.inv = 2; h.on = null;
   drops = []; rocks = []; strikes = []; showers = []; showerT = 2; say('I\'m back!', 1.4);
+  for (const sp of spots) if (sp.x > cp.x) { sp.seen = false; sp.tp = 0; }
 }
 function fallPit() {
   const h = hero; h.hp--; sfx.ouch(); shake = 8;
@@ -257,6 +308,10 @@ function enterWormhole() { if (state !== 'play') return; state = 'warp'; warp = 
 
 function updatePlay(dt) {
   const h = hero;
+  const inWarp = (L.warps || []).some(z => h.x > z.x0 && h.x < z.x1), hdt = inWarp ? dt * (L.warpSlow || .5) : dt;   // time slows for Ayaan near the black hole
+  for (const q of plats) if (q.van) { const c = (t + q.van.ph) % q.van.per; q.off = c > q.van.per * q.van.on; q.blink = !q.off && c > q.van.per * q.van.on - .8; }
+  if (L.dark && !h.dead) for (const sp of spots) if (!sp.seen && h.x > sp.x - 560 && h.x < sp.x + 60) { sp.seen = true; sp.tp = .001; snd('sine', 300, 700, .25, .05); }
+  for (const sp of spots) if (sp.tp > 0) { sp.tp += dt; if (sp.tp > 2) sp.tp = 0; }
   h.sayT -= dt; h.inv -= dt;
   for (const p of plats) if (p.mx || p.my) {
     const s = Math.sin(t * p.sp + p.ph), nx = p.bx + s * p.mx, ny = p.by + s * p.my; p.dx = nx - p.x; p.dy = ny - p.y; p.x = nx; p.y = ny;
@@ -272,7 +327,7 @@ function updatePlay(dt) {
     if (lt >= ws && ph >= 6) { wind = (cyc % 2 ? -1 : 1) * spd; windDir = cyc % 2 ? -1 : 1; }
     hero.windNow = lt >= ws && ph >= 6;
   }
-  if (hz.includes('pull')) wind = Math.sin(lt * .9) * 150;
+  if (hz.includes('pull')) wind = Math.sin(lt * .9) * (L.pullAmp || 150);
   if (hz.includes('rain') && lt > 3) {
     showerT -= dt;
     if (showerT <= 0 && showers.length < 2) {
@@ -285,8 +340,9 @@ function updatePlay(dt) {
     else { sh.on += dt; if (Math.random() < dt * 30) drops.push({ x: rnd(sh.x0, sh.x1), y: -20, vy: 520 }); }
   }
   showers = showers.filter(sh => sh.on < sh.dur);
-  if (hz.includes('rocks') && lt > 3 && Math.random() < dt * .55) rocks.push({ x: rnd(camX + 40, camX + W - 40), y: -60, warn: 1, vy: 0, r: 26, rot: 0 });
+  if (hz.includes('rocks') && lt > 3 && Math.random() < dt * (L.rockRate || .55)) rocks.push({ x: rnd(camX + 40, camX + W - 40), y: -60, warn: 1, vy: 0, r: 26, rot: 0 });
   if (hz.includes('bolt') && lt > 3 && Math.random() < dt * .6) strikes.push({ type: 'bolt', x: clamp(h.x + rnd(-260, 260), 30, L.width - 30), y: GY, warn: .9, on: 0, dur: .3 });
+  if (L.fz && hero.fly && Math.random() < dt * 1.3) strikes.push({ type: 'bolt', x: clamp(h.x + rnd(-200, 360), L.fz.x0, L.fz.x1), y: GY, warn: .9, on: 0, dur: .3 });
   if (hz.includes('flare') && lt > 3 && Math.random() < dt * .7) {
     const near = plats.filter(p => p.x < h.x + 320 && p.x + p.w > h.x - 320);
     if (near.length) { const p = pick(near), x = rnd(Math.max(p.x + 20, h.x - 320), Math.min(p.x + p.w - 20, h.x + 320)); if (x > p.x) strikes.push({ type: 'flare', x, y: p.y, warn: .9, on: 0, dur: .7, p }); }
@@ -296,19 +352,27 @@ function updatePlay(dt) {
     const mx = (right ? 1 : 0) - (left ? 1 : 0);
     const down = keys.ArrowDown || keys.KeyS;
     if (down && (h.on || h.crouch)) h.crouch = true;
-    else if (h.crouch) { h.hh = 70; if (!plats.some(p => hit(h, p))) h.crouch = false; }   // only stand up if there is room
+    else if (h.crouch) { h.hh = 70; if (!plats.some(p => !p.off && hit(h, p))) h.crouch = false; }   // only stand up if there is room
     h.hh = h.crouch ? 38 : 70;
-    if (mx) { h.face = mx; h.walk += dt * 14; }
+    if (mx) { h.face = mx; h.walk += hdt * 14; }
     if (h.on && (h.on.dx || h.on.dy)) { h.x += h.on.dx; h.y += h.on.dy; }
-    if (jump && !h.jp) h.buf = .12; h.jp = jump; h.buf -= dt; h.coy -= dt;
+    if (jump && !h.jp) h.buf = .12; h.jp = jump; h.buf -= hdt; h.coy -= hdt;
+    const fz = L.fz && h.x > L.fz.x0 && h.x < L.fz.x1 && !h.dead; if (fz && !h.fly) { h.vy = Math.min(h.vy, 0); say('The Great Red Spot! Hold SPACE to fly!', 2.4); }
+    h.fly = !!fz; if (fz) { h.coy = 0; h.buf = 0; h.crouch = false; h.jumping = false; }
     if (h.buf > 0 && h.coy > 0) { h.vy = -jv; h.buf = 0; h.coy = 0; h.jumping = true; sfx.jump(); }
-    if (!jump && h.vy < -jv * .45 && h.jumping) h.vy = -jv * .45;
-    h.vy = Math.min(1100, h.vy + gv * dt);
+    if (!fz && !jump && h.vy < -jv * .45 && h.jumping) h.vy = -jv * .45;
+    if (fz) { h.vy = clamp(h.vy + ((jump ? -1700 : 900) + Math.sin(t * 1.3 + h.x * .004) * 450) * hdt, -380, 420); wind = Math.sin(t * .7) * 150; }
+    else h.vy = Math.min(1100, h.vy + gv * hdt);
+    for (const w of (L.wells || [])) {   // gravity wells pull Ayaan toward their centre
+      const dx = w.x - h.x, dy = w.y - (h.y - 35), d = Math.hypot(dx, dy) || 1;
+      if (d < w.r) { const f = (1 - d / w.r) * (L.wellPull || 1000); h.vy += dy / d * f * hdt; h.kb += dx / d * f * .35 * hdt; }
+    }
     const vx = mx * (h.crouch ? 130 : 290) + h.kb + wind * (h.on ? .6 : 1); h.kb *= .9;
-    h.x += vx * dt;
-    for (const p of plats) if (hit(h, p)) { if (vx > 0 || (vx === 0 && h.x < p.x + p.w / 2)) h.x = p.x - 17; else h.x = p.x + p.w + 17; }
-    h.y += h.vy * dt; h.on = null;
-    for (const p of plats) if (hit(h, p)) {
+    h.x += vx * hdt;
+    for (const p of plats) if (!p.off && hit(h, p)) { if (vx > 0 || (vx === 0 && h.x < p.x + p.w / 2)) h.x = p.x - 17; else h.x = p.x + p.w + 17; }
+    h.y += h.vy * hdt; h.on = null;
+    if (fz) { if (h.y < 90) { h.y = 90; h.vy = Math.max(0, h.vy); } if (h.y > H - 20) { h.y = H - 20; h.vy = Math.min(0, h.vy); } }
+    for (const p of plats) if (!p.off && hit(h, p)) {
       if (h.vy >= 0) { h.y = p.y; h.vy = 0; h.on = p; h.coy = .1; h.jumping = false; } else { h.y = p.y + p.h + h.hh; h.vy = 0; }
     }
     h.x = clamp(h.x, 20, L.width - 20);
@@ -340,13 +404,19 @@ function updatePlay(dt) {
   // enemies
   for (const e of enemies) {
     if (e.dead) { e.vy += 1500 * dt; e.cx += e.vx * dt; e.cy += e.vy * dt; e.rot += dt * 14; continue; }
-    e.cx = e.ox + Math.sin(t * (e.low ? 1.4 * e.low : e.fly ? 1.1 : .9) + e.ph) * e.r; e.cy = e.fly ? e.y + Math.sin(t * 2 + e.ph) * (e.low ? 6 : 40) : e.y;
+    if (e.eater) {
+      if (Math.abs(h.x - e.ox) < 520 && !h.dead) { e.cx += Math.sign(h.x - e.cx) * 85 * dt; e.cy = clamp(e.cy + ((h.y - 50) - e.cy) * Math.min(1, dt * .9), 120, 430); }
+      else { e.cx += (e.ox - e.cx) * Math.min(1, dt); e.cy += (e.y - e.cy) * Math.min(1, dt); }
+    } else { e.cx = e.ox + Math.sin(t * (e.low ? 1.4 * e.low : e.fly ? 1.1 : .9) + e.ph) * e.r; e.cy = e.fly ? e.y + Math.sin(t * 2 + e.ph) * (e.low ? 6 : 40) : e.y; }
     const cy = e.fly ? e.cy : e.cy - 28;
     if (!h.dead && Math.abs(h.x - e.cx) < 17 + 26 && h.y - h.hh < cy + 26 && h.y > cy - 26) {
       if (h.vy > 150 && h.y < cy + 5) { e.dead = true; e.vy = -500; e.vx = rnd(-200, 200); h.vy = -jv * .7; h.jumping = false; sfx.boing(); spawnAtoms(e.cx, cy, 2); floatText(e.cx, cy - 75, 'ATOMS!', '#7df9ff'); floatText(e.cx, cy - 40, pick(['BOING!', 'SPLAT!', 'BONK!', 'POOF!']), '#ffd93d'); burst(e.cx, cy, 10, ['#fff', '#ffd93d']); if (Math.random() < .3) say(pick(L.quips)); }
       else hurt(e.cx);
     }
   }
+  let drain = 0;   // light-eaters shrink Ayaan's spotlight when they get close
+  for (const e of enemies) if (e.eater && !e.dead) drain = Math.max(drain, clamp(1 - Math.hypot(h.x - e.cx, (h.y - 40) - e.cy) / 200, 0, 1));
+  h.lightMul += ((1 - .6 * drain) - h.lightMul) * Math.min(1, dt * 4);
   // vents
   for (const v of (L.vents || [])) {
     const c = (t + v.ph) % v.per; v.on = c < v.per * .4; v.warn = !v.on && c > v.per * .4 + (v.per * .6 - .8);
@@ -378,6 +448,62 @@ function updatePlay(dt) {
   strikes = strikes.filter(k => k.on < k.dur);
 }
 
+const windAt = x => (L.winds || []).find(z => x > z.x0 && x < z.x1) || null;
+function peakTri(p) { return p.from === 'bottom' ? [p.x - p.w / 2, H + 6, p.x, H - p.h, p.x + p.w / 2, H + 6] : [p.x - p.w / 2, -6, p.x, p.h, p.x + p.w / 2, -6]; }
+function segDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1) : 0; return Math.hypot(px - (ax + u * dx), py - (ay + u * dy)); }
+function circleHitsPeak(cx, cy, r, p) {
+  if (Math.abs(cx - p.x) > p.w / 2 + r) return false;
+  const [ax, ay, bx, by, qx, qy] = peakTri(p), sg = (x1, y1, x2, y2, x3, y3) => (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3);
+  const d1 = sg(cx, cy, ax, ay, bx, by), d2 = sg(cx, cy, bx, by, qx, qy), d3 = sg(cx, cy, qx, qy, ax, ay);
+  const inside = !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+  return inside || segDist(cx, cy, ax, ay, bx, by) < r || segDist(cx, cy, bx, by, qx, qy) < r || segDist(cx, cy, qx, qy, ax, ay) < r;
+}
+function updateFlight(dt) {   // Jupiter: Ayaan flies. Hold Space to rise, let go to sink. The level scrolls by itself.
+  const h = hero, wz = windAt(h.x), calm = h.x > L.eye0 && h.x < L.eye1;
+  h.sayT -= dt; h.inv -= dt;
+  if (!h.dead) {
+    const up = keys.Space || keys.ArrowUp || keys.KeyW;
+    h.vy = clamp(h.vy + ((up ? -1800 : 1000) + (wz ? wz.ay : 0)) * dt, -400, 460); h.y += h.vy * dt;
+    if (h.y < 34) { h.y = 34; h.vy = Math.max(0, h.vy); } if (h.y > H - 34) { h.y = H - 34; h.vy = Math.min(0, h.vy); }
+    const bk = keys.ArrowLeft || keys.KeyA, fw = keys.ArrowRight || keys.KeyD;   // Left = fly back to grab a missed spark, Right = speed up
+    h.x += (flightFail > 0 ? 0 : (bk ? -L.speed * .8 : fw ? L.speed * 1.4 : L.speed) + (wz ? wz.ax : 0)) * dt; h.x = Math.max(h.x, 100, camX + 40);
+    if (h.inv <= 0) for (const pk of L.peaks) if (Math.abs(pk.x - h.x) < 200 && circleHitsPeak(h.x, h.y, 22, pk)) { hurt(pk.x); h.vy = pk.from === 'bottom' ? -420 : 420; break; }
+  } else {
+    h.vy += 1500 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += dt * 10; h.dt += dt;
+    if (h.dt > 2.4) gameOver('world');
+  }
+  camX += (clamp(h.x - W * .28, 0, L.width - W) - camX) * Math.min(1, dt * 8);
+  for (const c of cps) if (!c.on && h.x > c.x && !h.dead) { c.on = true; cp = { x: c.x, y: c.y }; floatText(c.x, 120, 'Checkpoint!', '#7CFC00'); sfx.flag(); if (c.x === L.eye0) floatText(c.x + 200, 190, 'The calm eye of the storm. Collect the sparks!', '#fff'); }
+  for (const it of items) if (!it.got && !h.dead && Math.hypot(it.x - h.x, it.y - h.y) < 40) {
+    it.got = true; collected++; sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']); floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) say('Wormhole unlocked!', 2.2);
+  }
+  for (const a of pickups) {   // atoms zoom toward Ayaan
+    a.age += dt; const dx = h.x - a.x, dy = h.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (a.age < .35) { a.x += a.vx * dt; a.y += a.vy * dt; a.vx *= .94; a.vy *= .94; } else if (!h.dead) { const sp = 380 + Math.max(0, 300 - d); a.x += dx / d * sp * dt; a.y += dy / d * sp * dt; }
+    if (!h.dead && d < 30 && a.age > .2) { a.got = true; atoms++; sfx.atom(); burst(a.x, a.y, 6, ['#7df9ff', '#fff', '#b57bff']); floatText(h.x, h.y - 60, '+1', '#7df9ff'); }
+  }
+  pickups = pickups.filter(a => !a.got);
+  for (const e of enemies) {   // storm clouds
+    if (e.dead) { e.vy += 1500 * dt; e.cx += e.vx * dt; e.cy += e.vy * dt; e.rot += dt * 14; continue; }
+    e.cx = e.ox + Math.sin(t * .9 + e.ph) * 40; e.cy = e.y + Math.sin(t * 1.6 + e.ph) * 60;
+    if (!h.dead && Math.hypot(h.x - e.cx, h.y - e.cy) < 52) {
+      if (h.vy > 80 && h.y < e.cy - 8) { e.dead = true; e.vy = -500; e.vx = rnd(-200, 200); h.vy = -380; sfx.boing(); spawnAtoms(e.cx, e.cy, 2); floatText(e.cx, e.cy - 60, 'ATOMS!', '#7df9ff'); }
+      else hurt(e.cx);
+    }
+  }
+  enemies = enemies.filter(e => !e.dead || e.cy < H + 200);
+  if (h.x > 4000 && !calm && !h.dead && Math.random() < dt * (h.x > L.grs0 ? .9 : .55)) strikes.push({ type: 'bolt', x: h.x + rnd(260, 520), y: H, warn: 1, on: 0, dur: .3 });
+  for (const k of strikes) { if (k.warn > 0) { k.warn -= dt; if (k.warn <= 0) { sfx.boom(); shake = Math.max(shake, 4); } continue; } k.on += dt; if (!h.dead && Math.abs(h.x - k.x) < 39 && k.on < k.dur) hurt(k.x); }
+  strikes = strikes.filter(k => k.on < k.dur);
+  if (!h.dead && h.x >= L.wh.x) {   // the storm gate at the end of the course
+    if (collected >= L.need) enterWormhole();
+    else if (flightFail <= 0) { flightFail = 2; floatText(h.x - 150, 200, 'Need ' + (L.need - collected) + ' more sparks! Going back a bit...', '#ffd93d'); }
+  }
+  if (flightFail > 0) { flightFail -= dt; if (flightFail <= 0) {   // go back to the last checkpoint and let the sparks from there on appear again
+    h.x = cp.x; h.y = cp.y; h.vy = 0; camX = clamp(h.x - W * .28, 0, L.width - W); h.inv = 1.5;
+    items.forEach(i => { if (i.x >= cp.x) i.got = false; }); collected = items.filter(i => i.got).length; strikes = [];
+  } }
+}
 function updateWarp(dt) { warp += dt; if (warp > 1.4) { if (lvl === LEVELS.length - 1) { state = 'win'; sfx.win(); genBG(); parts = []; } else startFly(lvl); } }
 
 // ---------- rocket flight ----------
@@ -549,14 +675,49 @@ function drawAtom(x, y, r = 16, ph = 0) {
   circ(0, 0, r * .5 * pulse, '#ffd0d8'); circ(-r * .12, -r * .1, r * .22, '#ff5d7a'); circ(r * .14, r * .1, r * .2, '#4d96ff'); circ(r * .02, -r * .18, r * .15, '#ff5d7a');
   ctx.restore();
 }
+function drawEater(e) {
+  const wob = Math.sin(t * 6 + e.ph) * .08;
+  ctx.save(); ctx.translate(e.cx, e.cy); if (e.dead) ctx.rotate(e.rot); ctx.scale(1 + wob, 1 - wob);
+  const g = ctx.createRadialGradient(0, 0, 6, 0, 0, 40); g.addColorStop(0, '#2a0b3d'); g.addColorStop(1, 'rgba(20,0,35,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill();
+  circ(0, 0, 24, '#1b0a2b'); ctx.strokeStyle = '#1b0a2b'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + t * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18); ctx.lineTo(Math.cos(a + .4) * 36, Math.sin(a + .4) * 36); ctx.stroke(); }
+  circ(-8, -4, 6, '#fff'); circ(8, -4, 6, '#fff'); circ(-8, -4, 3, '#a0f'); circ(8, -4, 3, '#a0f');
+  ctx.restore();
+}
+function collectLights() {
+  const h = hero, out = [{ x: h.x - camX, y: h.y - 40, r: (L.lightR || 100) * (h.lightMul || 1) }];
+  for (const a of pickups) out.push({ x: a.x - camX, y: a.y, r: 55 });
+  for (const it of items) if (!it.got) out.push({ x: it.x - camX, y: it.y, r: 50 });
+  out.push({ x: L.wh.x - camX, y: L.wh.y - 75, r: 120 });
+  for (const c of cps) out.push({ x: c.x - camX, y: c.y - 40, r: 50 });
+  for (const sp of spots) if (sp.tp > 0) out.push({ x: sp.x - camX, y: sp.y, r: sp.r, a: clamp(Math.min(sp.tp / .2, (2 - sp.tp) / .5), 0, 1) });
+  return out;
+}
+function drawDarkness() {
+  if (!darkCv) { darkCv = document.createElement('canvas'); darkCv.width = W; darkCv.height = H; darkCtx = darkCv.getContext('2d'); }
+  const d = darkCtx; d.globalCompositeOperation = 'source-over'; d.fillStyle = 'rgba(0,0,6,.985)'; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
+  for (const l of collectLights()) {
+    const a = l.a === undefined ? 1 : l.a, g = d.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(.62, 'rgba(0,0,0,' + .85 * a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = g; d.beginPath(); d.arc(l.x, l.y, l.r, 0, 7); d.fill();
+  }
+  ctx.drawImage(darkCv, 0, 0);
+  ctx.save(); ctx.translate(-camX, 0);   // things that must stay visible in the dark
+  for (const r of rocks) if (r.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 20); txt('!', r.x, 40, 40, '#ff4d4d'); ctx.globalAlpha = 1; }
+  for (const e of enemies) if (e.eater && !e.dead) for (const ex of [-8, 8]) { circ(e.cx + ex, e.cy - 4, 11, 'rgba(255,80,255,.25)'); circ(e.cx + ex, e.cy - 4, 5, '#ff7bff'); }
+  for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28, x.c); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
 function drawPlat(p) {
   if (p.x - camX > W + 20 || p.x + p.w - camX < -20) return;
   const x = p.x;   // already inside the camera translate
+  if (p.van) ctx.globalAlpha = p.off ? .2 : p.blink ? .4 + .4 * Math.sin(t * 40) : 1;
   const C = L.pc || { Mars: ['#b5532f', '#e0814f'], Venus: ['#a8741f', '#e8b84a'], Saturn: ['#a99b80', '#efe2c8'] }[L.name];
   ctx.fillStyle = C[0]; rr(x, p.y, p.w, Math.min(p.h, H + 200 - p.y), 8); ctx.fill();
   ctx.fillStyle = C[1]; rr(x, p.y, p.w, 12, 6); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 20; i < p.w - 10; i += 46) { ctx.beginPath(); ctx.ellipse(x + i, p.y + 28 + (i * 7 % 30), 9, 5, 0, 0, 7); ctx.fill(); }
   if (p.mx || p.my) { ctx.fillStyle = '#ffd93d'; ctx.fillRect(x + 6, p.y + 18, p.w - 12, 4); }
+  ctx.globalAlpha = 1;
 }
 
 function drawSuitAyaan(h, scale = 1) {
@@ -608,13 +769,87 @@ function drawSpaceBG(p) {
   for (const s of bgd.stars) { const sp = (s.l + 1) * 140 * (state === 'fly' ? 1 : .2); s.x -= sp * .016 * (paused || state === 'gameover' ? 0 : 1); if (s.x < 0) { s.x = W; s.y = rnd(0, H); } ctx.globalAlpha = .4 + .4 * Math.sin(t * 2 + s.p); circ(s.x, s.y, s.s * (s.l + 1) * .6, '#fff'); } ctx.globalAlpha = 1;
 }
 
+const mix = (a, b, k) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
+const ss = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+function drawPeak(p) {
+  const [ax, ay, bx, by, qx, qy] = peakTri(p), bottom = p.from === 'bottom', g = ctx.createLinearGradient(0, bottom ? by : 0, 0, bottom ? H : by);
+  if (bottom) { g.addColorStop(0, '#f6e7cf'); g.addColorStop(.35, '#d9a770'); g.addColorStop(1, '#9a5f38'); } else { g.addColorStop(0, '#3a2c3c'); g.addColorStop(1, '#7a5d70'); }
+  ctx.fillStyle = g; ctx.strokeStyle = bottom ? '#d9a770' : '#6a4f62'; ctx.lineWidth = 16; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(qx, qy); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const d = bottom ? 1 : -1, c1 = bottom ? 'rgba(255,248,235,.92)' : 'rgba(150,120,140,.9)';
+  circ(bx, by + d * 12, 22, c1); circ(bx - 28, by + d * 36, 17, c1); circ(bx + 28, by + d * 36, 17, c1);
+}
+function drawFlyer(h) {
+  ctx.save(); ctx.translate(h.x, h.y); if (!h.dead) ctx.rotate(clamp(h.vy / 900, -.4, .5));
+  if (!h.dead && (keys.Space || keys.ArrowUp || keys.KeyW)) { const fl = 22 + Math.random() * 16; ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.moveTo(-26, 16); ctx.lineTo(-17, 16 + fl); ctx.lineTo(-8, 16); ctx.fill(); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.moveTo(-23, 16); ctx.lineTo(-17, 16 + fl * .6); ctx.lineTo(-11, 16); ctx.fill(); }
+  const hh = { x: 0, y: 42, face: 1, dead: h.dead, rot: h.rot, inv: h.inv, walk: 0, on: null, crouch: false, hh: 70, hp: h.hp };
+  drawSuitAyaan(hh); ctx.restore();
+}
+function drawFlightWorld() {
+  const h = hero, grsK = ss(h.x, L.grs0 - 500, L.grs0 + 300), eyeK = Math.min(ss(h.x, L.eye0 - 250, L.eye0 + 150), 1 - ss(h.x, L.eye1 - 150, L.eye1 + 250)), storm = grsK * (1 - eyeK);
+  ctx.save(); if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mix('#c98b55', '#4a0e0a', storm)); g.addColorStop(1, mix('#f0cc99', '#8a2418', storm)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,235,200,' + (.14 * (1 - storm * .7)) + ')'; ctx.fillRect(0, 30 + i * 90 + Math.sin(t * .2 + i) * 8, W, 26); }
+  if (grsK > .02) {   // the Great Red Spot: a giant swirling storm behind everything
+    ctx.save(); ctx.globalAlpha = .7 * grsK; ctx.translate(W * .55 - camX * .04, 270);
+    for (let i = 0; i < 9; i++) { ctx.save(); ctx.rotate(t * .25 * (i % 2 ? 1 : -1) + i * .7); ctx.strokeStyle = i % 2 ? 'rgba(255,140,90,.5)' : 'rgba(255,220,180,.35)'; ctx.lineWidth = 14; ctx.beginPath(); ctx.ellipse(0, 0, 120 + i * 38, 70 + i * 22, 0, 0, 5.2); ctx.stroke(); ctx.restore(); }
+    circ(0, 0, 70, eyeK > .5 ? 'rgba(255,240,200,.8)' : 'rgba(60,10,10,.7)'); ctx.restore();
+  }
+  mountains(bgd.far, .1, H + 10, mix('#c98b55', '#5a1a14', storm)); mountains(bgd.near, .25, H + 10, mix('#b0764a', '#3a0f0c', storm));
+  ctx.save(); ctx.translate(-camX, 0);
+  for (const z of (L.winds || [])) {
+    if (z.x1 < camX - 50 || z.x0 > camX + W + 50) continue;
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(z.x0, 0, z.x1 - z.x0, H); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3; const wd = z.x1 - z.x0;
+    for (let i = 0; i < 14; i++) {
+      const px = z.x0 + ((((i * 97 + (z.ax ? t * 500 * Math.sign(z.ax) : 0)) % wd) + wd) % wd), py = (((i * 131 + (z.ay ? t * 600 * Math.sign(z.ay) : 0)) % H) + H) % H;
+      ctx.beginPath(); ctx.moveTo(px, py); if (z.ay) ctx.lineTo(px, py + 40 * Math.sign(z.ay)); else ctx.lineTo(px + 50 * Math.sign(z.ax), py); ctx.stroke();
+    }
+    ctx.globalAlpha = .7 + .3 * Math.sin(t * 6); txt(z.label, (z.x0 + z.x1) / 2, 90, 28, '#fff'); ctx.globalAlpha = 1;
+  }
+  for (const c of cps) { ctx.strokeStyle = c.on ? 'rgba(124,252,0,.7)' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.moveTo(c.x, 0); ctx.lineTo(c.x, H); ctx.stroke(); ctx.setLineDash([]); emoji(c.on ? '🟢' : '🚩', c.x, 40, 34); }
+  for (const p of L.peaks) if (p.x > camX - 200 && p.x < camX + W + 200) drawPeak(p);
+  const open = collected >= L.need, wx = L.wh.x;
+  for (let i = 0; i < 7; i++) { ctx.save(); ctx.translate(wx, 270); ctx.rotate(Math.sin(t + i) * .05); ctx.strokeStyle = open ? ['#7df9ff', '#b57bff', '#fff'][i % 3] : '#555a66'; ctx.lineWidth = 6; ctx.globalAlpha = .9 - i * .09; ctx.beginPath(); ctx.ellipse(0, 0, 46 - i * 5 + Math.sin(t * 3 + i) * 4, 250 - i * 28, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (!open) txt('🔒 needs ' + L.need + ' sparks', wx, 270, 24);
+  for (const it of items) if (!it.got) emoji(L.itemE, it.x, it.y + Math.sin(t * 3 + it.ph) * 6, 40, Math.sin(t * 2 + it.ph) * .2);
+  for (const e of enemies) emoji('⛈️', e.cx, e.cy, 62, e.dead ? e.rot : Math.sin(t * 5 + e.ph) * .08);
+  for (const a of pickups) drawAtom(a.x, a.y, 13, a.ph);
+  for (const k of strikes) {
+    if (k.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 30); ctx.strokeStyle = '#fff6a0'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(k.x, 0); ctx.lineTo(k.x, H); ctx.stroke(); ctx.setLineDash([]); emoji('⚡', k.x, 36, 38); ctx.globalAlpha = 1; }
+    else { ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(k.x, 0); for (let y = 40; y < H; y += 40) ctx.lineTo(k.x + Math.sin(y * 7 + k.on * 50) * 24, y); ctx.lineTo(k.x, H); ctx.strokeStyle = 'rgba(160,120,255,.4)'; ctx.lineWidth = 28; ctx.stroke(); ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 10; ctx.stroke(); }
+  }
+  drawFlyer(h);
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); ctx.globalAlpha = 1; }
+  for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28 + Math.sin(x.t * 10) * 2, x.c); ctx.globalAlpha = 1; }
+  ctx.restore();
+  if (storm > .02) {   // red fog + heavy rain hide the view
+    const fog = (.3 + .15 * Math.sin(t * 1.1)) * storm; ctx.fillStyle = 'rgba(90,15,10,' + fog + ')'; ctx.fillRect(0, 0, W, H);
+    const fg = ctx.createLinearGradient(0, 0, W, 0); fg.addColorStop(0, 'rgba(60,10,8,0)'); fg.addColorStop(1, 'rgba(60,10,8,' + .5 * storm + ')'); ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(210,225,255,' + .5 * storm + ')'; ctx.lineWidth = 2;
+    for (let i = 0; i < 110; i++) { const rx = ((i * 97 - t * 300) % W + W) % W, ry = (i * 61 + t * 900) % H; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 18, ry + 42); ctx.stroke(); }
+  }
+  if (eyeK > .02) { const eg = ctx.createRadialGradient(W / 2, 270, 40, W / 2, 270, 520); eg.addColorStop(0, 'rgba(255,250,220,' + .35 * eyeK + ')'); eg.addColorStop(1, 'rgba(255,250,220,0)'); ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H); }
+  if (hero.sayT > 0) bubble(hero.say, hero.x - camX, hero.y - (hero.dead ? 70 : 85));
+  drawHUD(); ctx.restore();
+}
 function drawWorld() {
+  if (L.flight) return drawFlightWorld();
   ctx.save(); if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
   drawWorldBG();
   // far wormhole glow hint
   drawChasm();
   ctx.save(); ctx.translate(-camX, 0);
   plats.forEach(drawPlat);
+  for (const z of L.warps || []) {   // time-warp zones
+    const mx = (z.x0 + z.x1) / 2; ctx.fillStyle = 'rgba(150,100,255,.09)'; ctx.fillRect(z.x0, 0, z.x1 - z.x0, GY); ctx.strokeStyle = 'rgba(190,140,255,.55)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(mx, 250, 40 + i * 50 + (t * 30 % 50), 20 + i * 25, 0, 0, 7); ctx.stroke(); }
+    emoji('⏳', mx, 120, 50);
+  }
+  for (const w of L.wells || []) {   // gravity wells
+    ctx.save(); ctx.translate(w.x, w.y);
+    for (let i = 0; i < 4; i++) { ctx.rotate(t * (i % 2 ? 1 : -1) * .8); ctx.strokeStyle = 'rgba(181,123,255,' + (.8 - i * .15) + ')'; ctx.lineWidth = 4; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.arc(0, 0, w.r * (1 - i * .22), 0, 6); ctx.stroke(); }
+    ctx.setLineDash([]); circ(0, 0, 14, '#000'); ctx.restore();
+  }
   for (const v of (L.vents || [])) {
     circ(v.x, v.y - 3, 22, (v.on || v.warn) ? '#ff5a1f' : '#3a1c0a');
     if (v.warn) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 30); circ(v.x, v.y - 3, 14, '#ffd93d'); ctx.globalAlpha = 1; }
@@ -630,7 +865,7 @@ function drawWorld() {
   for (const e of enemies) {
     const cy = e.fly ? e.cy : e.cy - 28;
     if (!e.dead && !e.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.cx, e.cy + 2, 22, 6, 0, 0, 7); ctx.fill(); }
-    const wob = Math.sin(t * 9 + e.ph) * .07; emoji(e.e, e.cx, cy, 56, e.dead ? e.rot : wob, 1 + wob, 1 - wob);
+    if (e.eater) drawEater(e); else { const wob = Math.sin(t * 9 + e.ph) * .07; emoji(e.e, e.cx, cy, 56, e.dead ? e.rot : wob, 1 + wob, 1 - wob); }
   }
   for (const r of rocks) { if (r.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 20); txt('!', r.x, 40, 40, '#ff4d4d'); ctx.globalAlpha = 1; } else { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); circ(0, 0, r.r, '#8a7a64'); circ(-8, -6, 7, '#6e604d'); circ(9, 7, 5, '#6e604d'); ctx.restore(); } }
   for (const sh of showers) {
@@ -655,16 +890,29 @@ function drawWorld() {
       for (let i = 0; i < 3; i++) emoji('🔥', k.x + Math.sin(t * 20 + i) * 6, k.y - 30 - i * 50, 44);
     }
   }
+  if (L.fz && hero.fly && (keys.Space || keys.ArrowUp || keys.KeyW)) { const fl = 22 + Math.random() * 16; ctx.save(); ctx.translate(hero.x - hero.face * 22, hero.y - 22); ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, fl); ctx.lineTo(8, 0); ctx.fill(); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(0, fl * .6); ctx.lineTo(5, 0); ctx.fill(); ctx.restore(); }
+  if (L.fz) for (const [gx, lab] of [[L.fz.x0, 'ENTER THE GREAT RED SPOT →'], [L.fz.x1, 'storm ends']]) { emoji('🪧', gx - 20, 410, 54); txt(lab, gx - 20, 360, 18, '#ffd0a0'); }
   drawSuitAyaan(hero);
   for (const p of parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); ctx.globalAlpha = 1; }
   for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28 + Math.sin(x.t * 10) * 2, x.c); ctx.globalAlpha = 1; }
   ctx.restore();
+  if (L.dark) drawDarkness();
   // dust storm overlay
   if (L.hazard.includes('dust') && hero.windNow) {
     ctx.fillStyle = 'rgba(190,100,50,.28)'; ctx.fillRect(0, 0, W, H);
     const dir = windDir; ctx.strokeStyle = 'rgba(255,220,180,.5)'; ctx.lineWidth = 2;
     for (let i = 0; i < 40; i++) { const x = ((i * 97 + t * 700 * dir) % W + W) % W, y = (i * 53) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 40 * dir, y + 4); ctx.stroke(); }
     txt(dir > 0 ? 'Wind →' : '← Wind', W / 2, 100, 30, '#fff');
+  }
+  if (L.fz) {   // the Great Red Spot: red fog, heavy rain, thunder flashes
+    const k = Math.min(clamp((hero.x - L.fz.x0 + 200) / 400, 0, 1), clamp((L.fz.x1 - hero.x + 200) / 400, 0, 1));
+    if (k > .02) {
+      ctx.fillStyle = 'rgba(90,15,10,' + (.35 + .1 * Math.sin(t * 1.1)) * k + ')'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(210,225,255,' + .5 * k + ')'; ctx.lineWidth = 2;
+      for (let i = 0; i < 120; i++) { const rx = ((i * 97 - t * 260) % W + W) % W, ry = (i * 61 + t * 950) % H; ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 18, ry + 42); ctx.stroke(); }
+      if (Math.sin(t * 3.1) * Math.sin(t * 7.3) > .93) { ctx.fillStyle = 'rgba(255,255,255,' + .35 * k + ')'; ctx.fillRect(0, 0, W, H); }
+      ctx.globalAlpha = k; txt('🌀 THE GREAT RED SPOT 🌀', W / 2, 100, 30, '#ffd0a0'); txt('Hold SPACE to fly · grab the spark!', W / 2, 132, 18, '#fff'); ctx.globalAlpha = 1;
+    }
   }
   if (hero.sayT > 0) bubble(hero.say, hero.x - camX, hero.y - (hero.dead ? 100 : 150));
   drawHUD(); ctx.restore();
@@ -675,11 +923,12 @@ function drawHUD() {
   txt(L.emoji + ' ' + L.name + ' · gravity ' + L.gravityText, 24, 66, 16, '#fff', 'left');
   ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(W - 230, 10, 220, 50, 14); ctx.fill();
   emoji(L.itemE, W - 205, 35, 30); txt(collected + ' / ' + L.need + ' ' + L.itemName.split(' ')[1], W - 180, 35, 20, collected >= L.need ? '#7CFC00' : '#fff', 'left');
+  if ((L.warps || []).some(z => hero.x > z.x0 && hero.x < z.x1)) txt('⏳ TIME SLOWED', W / 2, 110, 26, '#c9a0ff');
   if (collected >= L.need) txt('Find the wormhole! →', W - 120, 80, 18, '#7df9ff');
   drawTopBar();
   const i = LEVELS.indexOf(L); txt('Level ' + (i + 1) + ' of 9', W / 2, 22, 18, '#fff');
   const zn = (L.zones || []).find(z => hero.x >= z.x0 && hero.x < z.x1); if (zn) txt(zn.name, W / 2, 50, 22, zn.col);
-  if (L.hazard.includes('pull') && !hero.dead) { const pw = Math.sin(lt * .9) * 150; if (Math.abs(pw) > 50) txt(pw > 0 ? 'Black hole pull →' : '← Black hole pull', W / 2, 80, 24, '#ffb86b'); }
+  if (L.hazard.includes('pull') && !hero.dead) { const pw = Math.sin(lt * .9) * (L.pullAmp || 150); if (Math.abs(pw) > 40) txt(pw > 0 ? 'Black hole pull →' : '← Black hole pull', W / 2, 80, 24, '#ffb86b'); }
 }
 function drawTopBar() {
   ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(PB.x, PB.y, PB.w, PB.h, 10); ctx.fill();
@@ -773,7 +1022,7 @@ function update(dt) {
   parts.forEach(p => { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 8; p.life -= dt; }); parts = parts.filter(p => p.life > 0);
   texts.forEach(x => { x.t += dt; x.y -= 50 * dt; }); texts = texts.filter(x => x.t < 1.1);
   if (state === 'win' && Math.random() < .6) parts.push({ x: rnd(0, W), y: -10, vx: rnd(-50, 50), vy: rnd(80, 220), life: 3, size: rnd(5, 10), c: pick(['#ff4d6d', '#ffd93d', '#6bcb77', '#4d96ff', '#c77dff']), rot: 0, g: 40 });
-  if (state === 'play') { lt += dt; updatePlay(dt); } else if (state === 'warp') updateWarp(dt); else if (state === 'fly') updateFly(dt);
+  if (state === 'play') { lt += dt; if (L.flight) updateFlight(dt); else updatePlay(dt); } else if (state === 'warp') updateWarp(dt); else if (state === 'fly') updateFly(dt);
   else if (state === 'gameover') { go.t -= dt; go.msg = Math.max(0, go.msg - dt); if (go.t <= 0) restartGame(); }
 }
 function draw() {
