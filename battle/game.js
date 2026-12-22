@@ -1,4 +1,4 @@
-// Ayan's Crazy Battle! - a funny shoot-'em-up. Move: arrows/WASD, Jump: Space/Up, Shoot: X or mouse click.
+// Ayaan's Crazy Battle! - a funny shoot-'em-up. Move: arrows/WASD, Jump: Space/Up, Shoot: X or mouse click.
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 960, H = 540, GY = 450;
 const FONT = '"Comic Sans MS","Chalkboard SE","Marker Felt",cursive,sans-serif';
@@ -95,7 +95,7 @@ const LV = [
   { name: 'Rainbow Toy Land', sky: ['#7ee8fa', '#eec0c6'], g1: '#ff8fab', g2: '#ffc2d1', deco: 'toys',
     w: { name: 'Rainbow Cannon', e: '🌈', rate: .15, speed: 900, size: 34, dmg: 1, grav: 0, count: 3, spread: .15 },
     en: ['🧸', '🤡'], fl: ['🪁', '🎈'], boss: '🤖', bossName: 'Mega Robo-Toy',
-    quips: ['Taste the rainbow!', 'Playtime is over!', 'Toy story, Ayan story!', 'Final level, let\'s go!'] },
+    quips: ['Taste the rainbow!', 'Playtime is over!', 'Toy story, Ayaan story!', 'Final level, let\'s go!'] },
 ];
 const POPS = ['SPLAT!', 'BOING!', 'POOF!', 'BONK!', 'WHOOPS!', 'KABLOOEY!', 'YEET!'];
 
@@ -360,7 +360,7 @@ function drawBG(L, tt) {
   if (d === 'jungle') { ctx.strokeStyle = '#2f7a2f'; ctx.lineWidth = 3; for (let x = 0; x < W; x += 16) { ctx.beginPath(); ctx.moveTo(x, GY + 1); ctx.lineTo(x + 3, GY - 9); ctx.stroke(); } }
 }
 
-function drawAyan(h, scale = 1) {
+function drawAyaan(h, scale = 1) {
   ctx.save(); ctx.translate(h.x, h.y); ctx.scale(scale, scale);
   if (!h.dead) {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 4, 26, 7, 0, 0, 7); ctx.fill();
@@ -446,7 +446,7 @@ function draw() {
   if (state === 'title') return drawTitle();
   enemies.forEach(drawEnemy);
   ebullets.forEach(b => emoji('🍅', b.x, b.y, 38, b.r));
-  if (state !== 'win') drawAyan(hero);
+  if (state !== 'win') drawAyaan(hero);
   bullets.forEach(b => emoji(b.w.e, b.x, b.y, b.w.size * 1.5, b.r));
   parts.forEach(p => {
     ctx.globalAlpha = clamp(p.life * 2, 0, 1);
@@ -463,25 +463,25 @@ function draw() {
   ctx.restore();
   if (state === 'gameover') {
     ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
-    txt('GAME OVER', W / 2, 190, 80, '#ff4d6d'); txt('Ayan fell over very dramatically 😵', W / 2, 270, 30);
+    txt('GAME OVER', W / 2, 190, 80, '#ff4d6d'); txt('Ayaan fell over very dramatically 😵', W / 2, 270, 30);
     txt('Press ENTER or click to try again!', W / 2, 340 + Math.sin(t * 5) * 5, 30, '#ffd93d');
   }
   if (state === 'win') {
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(0, 0, W, H);
     hero.x = W / 2; hero.y = GY; hero.dead = false; hero.face = 1; hero.aim = 0; hero.hp = 3; hero.inv = 0; hero.y = GY - Math.abs(Math.sin(t * 5)) * 60;
-    drawAyan(hero, 1.6);
-    txt('YOU WIN!', W / 2, 110, 90, '#ffd93d'); txt('Ayan saved all the worlds! 🎉', W / 2, 190, 36);
+    drawAyaan(hero, 1.6);
+    txt('YOU WIN!', W / 2, 110, 90, '#ffd93d'); txt('Ayaan saved all the worlds! 🎉', W / 2, 190, 36);
     txt('Press ENTER or click to play again!', W / 2, 250 + Math.sin(t * 5) * 5, 26, '#fff');
     parts.forEach(p => { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size / 2); });
   }
 }
 function drawTitle() {
   ctx.save(); ctx.translate(W / 2, 100); ctx.rotate(Math.sin(t * 2) * .03); ctx.scale(1 + Math.sin(t * 4) * .03, 1 + Math.sin(t * 4) * .03);
-  txt("AYAN'S", 0, -20, 90, '#ffd93d'); txt('CRAZY BATTLE!', 0, 55, 70, '#ff4d6d'); ctx.restore();
+  txt("AYAAN'S", 0, -20, 90, '#ffd93d'); txt('CRAZY BATTLE!', 0, 55, 70, '#ff4d6d'); ctx.restore();
   const em = ['🍩', '👽', '🐒', '🦈', '🦖'];
   em.forEach((e, i) => emoji(e, 120 + i * 180, GY - 36 - Math.abs(Math.sin(t * 3 + i)) * 40, 70, Math.sin(t * 3 + i) * .2));
   const h = { x: W / 2, y: GY - Math.abs(Math.sin(t * 4)) * 30, face: 1, aim: 0, dead: false, inv: 0, hp: 3, walk: t * 10 };
-  drawAyan(h, 1.8);
+  drawAyaan(h, 1.8);
   ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(W / 2 - 330, 215, 660, 60, 14); ctx.fill();
   txt('Move: arrows / WASD    Jump: Space    Shoot: X or click!', W / 2, 245, 24);
   txt('Press ENTER or click to start!', W / 2, 300 + Math.sin(t * 5) * 5, 34, '#fff');
