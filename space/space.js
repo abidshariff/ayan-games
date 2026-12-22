@@ -192,7 +192,7 @@ for (const [n, d] of Object.entries(LOWS)) {
 {
   const sg = LEVELS.find(l => l.name === 'Sagittarius A*');
   Object.assign(sg, { dark: true, hint: 'Pitch black! Watch the flashes: they show what is coming.',
-    wells: [{ x: 1890, y: 470, r: 150 }, { x: 2940, y: 470, r: 150 }, { x: 3910, y: 470, r: 150 }], wellPull: 600, lightR: 135, pullAmp: 100, warpSlow: .65, rockRate: .3,
+    wells: [{ x: 1890, y: 470, r: 150 }, { x: 2940, y: 470, r: 150 }, { x: 3910, y: 470, r: 150 }], wellPull: 600, lightR: 175, pullAmp: 100, warpSlow: .65, rockRate: .3,
     warps: [{ x0: 1250, x1: 1650 }, { x0: 3300, x1: 3700 }] });
   sg.plats.forEach((p, i) => { if ((p.x === 1650 || p.x === 2700 || p.x === 3660) && !p.mx) p.van = { per: 4, ph: i * 1.3, on: .75 }; });
   for (const [x, y] of [[2400, 300], [3300, 280], [4200, 300]]) sg.enemies.push({ x, y, r: 100, e: '', fly: 1, eater: 1 });
@@ -698,10 +698,11 @@ function drawDarkness() {
   const d = darkCtx; d.globalCompositeOperation = 'source-over'; d.fillStyle = 'rgba(0,0,6,.985)'; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
   for (const l of collectLights()) {
     const a = l.a === undefined ? 1 : l.a, g = d.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
-    g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(.62, 'rgba(0,0,0,' + .85 * a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(.75, 'rgba(0,0,0,' + .97 * a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
     d.fillStyle = g; d.beginPath(); d.arc(l.x, l.y, l.r, 0, 7); d.fill();
   }
   ctx.drawImage(darkCv, 0, 0);
+  { const l0 = collectLights()[0], gl = ctx.createRadialGradient(l0.x, l0.y, l0.r * .2, l0.x, l0.y, l0.r); gl.addColorStop(0, 'rgba(255,240,180,.0)'); gl.addColorStop(.8, 'rgba(255,230,150,.10)'); gl.addColorStop(1, 'rgba(255,230,150,0)'); ctx.fillStyle = gl; ctx.fillRect(l0.x - l0.r, l0.y - l0.r, l0.r * 2, l0.r * 2); }
   ctx.save(); ctx.translate(-camX, 0);   // things that must stay visible in the dark
   for (const r of rocks) if (r.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 20); txt('!', r.x, 40, 40, '#ff4d4d'); ctx.globalAlpha = 1; }
   for (const e of enemies) if (e.eater && !e.dead) for (const ex of [-8, 8]) { circ(e.cx + ex, e.cy - 4, 11, 'rgba(255,80,255,.25)'); circ(e.cx + ex, e.cy - 4, 5, '#ff7bff'); }
