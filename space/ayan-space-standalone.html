@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ayan: Edge of the Universe</title>
+<style>
+html,body{margin:0;height:100%;background:#05050f;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{width:min(100vw,calc(100vh*16/9));height:auto;touch-action:none}
+</style></head><body><canvas id="c" width="960" height="540"></canvas><script>
+// Ayan: Edge of the Universe
+// Explore each world on foot, find the wormhole, then fly a rocket to the next world.
+// Move: arrows/WASD  Jump: Space/Up  Shoot (rocket): X, Space or click  Enter: continue
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 960, H = 540, GY = 450;
+const FONT = '"Comic Sans MS","Chalkboard SE","Marker Felt",cursive,sans-serif';
+const EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------- input ----------
+const keys = {};
+const mouse = { down: false };
+function setKey(e, v) {
+  keys[e.code] = v; keys[e.key] = v;
+  if (e.key && e.key.length === 1) { keys['Key' + e.key.toUpperCase()] = v; if (e.key === ' ') keys.Space = v; }
+}
+addEventListener('keydown', e => {
+  setKey(e, true);
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!e.repeat) onPress(e.code);
+});
+addEventListener('keyup', e => setKey(e, false));
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+cv.addEventListener('mousedown', () => { mouse.down = true; onPress('Click'); });
+addEventListener('mouseup', () => mouse.down = false);
+
+function onPress(code) {
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
+  if (m && +m[1] >= 1 && +m[1] <= LEVELS.length) { startLevel(+m[1] - 1); return; }   // testing: jump to a world
+  if (state === 'play') {
+    if (code === 'KeyL') { // testing: teleport to the wormhole with everything collected
+      items.forEach(i => i.got = true); collected = L.need; hero.x = L.wh.x - 130; hero.y = L.wh.y; hero.vy = 0;
+    }
+    if (code === 'KeyP') enterWormhole(); // testing: skip straight to the rocket flight
+  }
+  if (code === 'Enter' || code === 'Click' || (code === 'Space' && state !== 'play' && state !== 'fly')) {
+    if (state === 'title') showFact(0);
+    else if (state === 'fact') startLevel(factIdx);
+    else if (state === 'end' || state === 'win') state = 'title';
+  }
+}
+
+// ---------- sound ----------
+let ac;
+function snd(type, f1, f2, dur, vol = .12) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + dur);
+    g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + dur);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(n + dur);
+  } catch (e) {}
+}
+const sfx = {
+  pew: () => snd('square', 900, 200, .1, .05), jump: () => snd('sine', 250, 650, .15, .1), boing: () => snd('sine', 200, 900, .25, .15),
+  ouch: () => snd('square', 500, 80, .4, .12), fall: () => snd('sine', 900, 50, 1.4, .15), coin: () => snd('sine', 800, 1500, .12, .1),
+  flag: () => { snd('square', 500, 900, .15); setTimeout(() => snd('square', 700, 1200, .2), 120); },
+  warp: () => snd('sawtooth', 80, 1400, 1, .1), boom: () => snd('sawtooth', 200, 30, .4, .15),
+  win: () => { snd('square', 400, 800, .2); setTimeout(() => snd('square', 600, 1200, .3), 180); setTimeout(() => snd('square', 800, 1600, .4), 380); },
+};
+
+// ---------- worlds ----------
+const G = (x, y, w) => ({ x, y, w, h: H + 200 - y, mx: 0, my: 0, sp: 0, ph: 0 });            // solid ground
+const F = (x, y, w, thick = 30) => ({ x, y, w, h: thick, mx: 0, my: 0, sp: 0, ph: 0 });       // floating platform
+const M = (x, y, w, mx, my, sp, ph = 0) => ({ x, y, w, h: 28, mx, my, sp, ph });               // moving platform
+
+const LEVELS = [
+  { name: 'Mars', emoji: '🔴', gravityText: '38%', g: 900, jump: 650, width: 4230, need: 5, itemE: '🪨', itemName: 'red rocks', hazard: 'dust',
+    sky: ['#e8935a', '#f7d6b0'], start: { x: 80, y: 450 }, wh: { x: 4000, y: 450 },
+    plats: [G(0, 450, 800), G(900, 450, 500), F(1050, 340, 140), G(1500, 450, 450), F(1700, 330, 150), G(2150, 450, 260), F(2230, 340, 120),
+      G(2630, 450, 380), F(2750, 300, 120), G(3210, 450, 260), F(3300, 330, 100), G(3620, 450, 610)],
+    items: [[1120, 300], [1770, 290], [2290, 300], [2810, 260], [3350, 290]],
+    enemies: [{ x: 1150, y: 450, r: 180, e: '👽' }, { x: 1720, y: 450, r: 160, e: '👽' }, { x: 2820, y: 450, r: 150, e: '👽' }, { x: 3900, y: 450, r: 200, e: '👽' },
+      { x: 2400, y: 260, r: 160, e: '🛰️', fly: 1 }],
+    cps: [{ x: 1550, y: 450 }, { x: 2680, y: 450 }, { x: 3650, y: 450 }],
+    quips: ['I can jump so high here!', 'Mars is red like ketchup!', 'Whoa, dust storm!', 'Take me to your leader!'],
+    facts: ['Mars looks red because its dust is full of rusty iron.', 'Gravity here is only 38% of Earth, so you can jump super high!', 'Olympus Mons, a volcano on Mars, is about 2.5 times taller than Mount Everest.'] },
+  { name: 'Venus', emoji: '🟡', gravityText: '90%', g: 1700, jump: 760, width: 4600, need: 6, itemE: '💎', itemName: 'gas crystals', hazard: 'rain',
+    sky: ['#c4801f', '#f6d98a'], start: { x: 80, y: 450 }, wh: { x: 4400, y: 450 },
+    plats: [G(0, 450, 600), G(780, 450, 280), G(1260, 450, 300), F(1360, 330, 140), G(1760, 450, 250), F(1840, 320, 100), G(2230, 450, 300), F(2290, 330, 140),
+      G(2730, 450, 200), G(3130, 450, 300), F(3200, 330, 140), G(3630, 450, 300), G(4130, 450, 470)],
+    items: [[1430, 290], [1890, 280], [2360, 290], [2830, 410], [3270, 290], [3780, 410]],
+    enemies: [{ x: 2380, y: 450, r: 110, e: '🦠' }, { x: 2830, y: 450, r: 60, e: '🦠' }, { x: 3780, y: 450, r: 110, e: '🦠' }, { x: 4350, y: 450, r: 100, e: '🦠' },
+      { x: 1650, y: 250, r: 150, e: '👾', fly: 1 }, { x: 3000, y: 240, r: 150, e: '👾', fly: 1 }],
+    vents: [{ x: 920, y: 450, per: 3, ph: 0 }, { x: 1960, y: 450, per: 3, ph: 1 }, { x: 2490, y: 450, per: 2.6, ph: 0 }, { x: 3390, y: 450, per: 2.8, ph: 1.2 }, { x: 4250, y: 450, per: 2.4, ph: .5 }],
+    cps: [{ x: 1300, y: 450 }, { x: 2280, y: 450 }, { x: 3180, y: 450 }],
+    quips: ['Ew, acid rain!', 'It\'s hotter than my oven!', 'I need an umbrella!', 'Stay under the platforms!'],
+    facts: ['Venus is the hottest planet: about 465°C, hot enough to melt lead!', 'A day on Venus is longer than its year, and it spins backwards.', 'Its clouds are made of sulfuric acid, so bring an umbrella!'] },
+  { name: 'Saturn', emoji: '🪐', gravityText: '107%', g: 1900, jump: 780, width: 4400, need: 6, itemE: '💠', itemName: 'ring crystals', hazard: 'rocks',
+    sky: ['#02020f', '#2a1550'], start: { x: 80, y: 450 }, wh: { x: 4250, y: 420 },
+    plats: [F(0, 450, 500, 60), F(640, 430, 160), F(930, 400, 140), M(1200, 380, 140, 0, 70, 1.3), F(1500, 350, 200), F(1850, 420, 160), M(2130, 420, 130, 100, 0, 1.2),
+      F(2550, 380, 200), F(2900, 330, 140), F(3170, 380, 140), M(3450, 380, 130, 0, 80, 1.4), F(3750, 350, 200), F(4050, 420, 300, 60)],
+    items: [[710, 390], [1000, 360], [1570, 310], [2620, 340], [2970, 290], [3820, 310]],
+    enemies: [{ x: 2650, y: 380, r: 70, e: '🤖' }, { x: 4200, y: 420, r: 90, e: '🤖' }, { x: 1450, y: 240, r: 130, e: '🛸', fly: 1 },
+      { x: 2350, y: 290, r: 130, e: '🛸', fly: 1 }, { x: 3300, y: 270, r: 130, e: '🛸', fly: 1 }],
+    cps: [{ x: 960, y: 400 }, { x: 1900, y: 420 }, { x: 2950, y: 330 }, { x: 3820, y: 350 }],
+    quips: ['Rings, rings everywhere!', 'Don\'t look down!', 'Watch out for space rocks!', 'This is out of this world!'],
+    facts: ['Saturn\'s rings are made of billions of chunks of ice and rock.', 'Saturn is so light it would float in a giant bathtub of water!', 'Saturn has over 140 moons. That\'s a lot of moons!'] },
+  { name: 'Jupiter', bg: 'jupiter', emoji: '🟠', gravityText: '250%', g: 2600, jump: 900, width: 4400, need: 6, itemE: '⚡', itemName: 'storm sparks', hazard: 'bolt',
+    sky: ['#4a2a1a', '#d9a066'], pc: ['#8a5a3a', '#e0b080'], chasm: ['#3a1c0c', '#050202'], start: { x: 80, y: 450 }, wh: { x: 4200, y: 450 },
+    plats: [G(0, 450, 650), G(790, 450, 320), F(900, 330, 120), G(1250, 450, 300), F(1380, 320, 130), G(1700, 450, 260), G(2100, 450, 300), F(2160, 330, 120),
+      G(2540, 450, 240), F(2580, 320, 110), G(2920, 450, 300), G(3360, 450, 260), F(3440, 330, 120), G(3760, 450, 640)],
+    items: [[960, 290], [1440, 280], [2220, 290], [2635, 280], [3500, 290], [3050, 410]],
+    enemies: [{ x: 950, y: 450, r: 100, e: '🌪️' }, { x: 1400, y: 450, r: 100, e: '🌪️' }, { x: 2250, y: 450, r: 110, e: '🌪️' }, { x: 3070, y: 450, r: 110, e: '🌪️' },
+      { x: 4000, y: 450, r: 150, e: '🌪️' }, { x: 1800, y: 250, r: 150, e: '⛈️', fly: 1 }, { x: 2950, y: 250, r: 150, e: '⛈️', fly: 1 }],
+    cps: [{ x: 1300, y: 450 }, { x: 2150, y: 450 }, { x: 2980, y: 450 }, { x: 3800, y: 450 }],
+    quips: ['I feel so heavy!', 'Zap! Lightning!', 'Giant storm, tiny Ayan!', 'Don\'t get zapped!'],
+    facts: ['Jupiter is the biggest planet: over 1,300 Earths could fit inside it!', 'Its Great Red Spot is a giant storm bigger than Earth, and it has raged for hundreds of years.', 'Gravity here is about 2.5 times Earth\'s, so you feel super heavy, and lightning strikes from the sky!'] },
+  { name: 'The Sun', bg: 'sun', emoji: '☀️', gravityText: '2800%', g: 3000, jump: 950, width: 4400, need: 6, itemE: '🔆', itemName: 'sun shards', hazard: 'flare',
+    sky: ['#ffcf4a', '#ff6a1a'], pc: ['#4a2a1a', '#ff9a1f'], chasm: ['#ff9a1f', '#7a1a00'], start: { x: 80, y: 450 }, wh: { x: 4200, y: 450 },
+    plats: [G(0, 450, 700), G(840, 450, 300), F(940, 340, 110), G(1280, 450, 280), G(1700, 450, 260), F(1760, 340, 110), G(2100, 450, 260), G(2500, 450, 240), F(2540, 340, 110),
+      G(2880, 450, 260), G(3280, 450, 260), F(3330, 340, 110), G(3680, 450, 720)],
+    items: [[995, 300], [1815, 300], [2595, 300], [3385, 300], [1400, 410], [3000, 410]],
+    enemies: [{ x: 990, y: 450, r: 90, e: '🔥' }, { x: 1830, y: 450, r: 80, e: '🔥' }, { x: 2620, y: 450, r: 80, e: '🔥' }, { x: 3410, y: 450, r: 80, e: '🔥' }, { x: 3900, y: 450, r: 200, e: '🔥' },
+      { x: 1600, y: 250, r: 150, e: '🌞', fly: 1 }, { x: 3100, y: 250, r: 150, e: '🌞', fly: 1 }],
+    cps: [{ x: 1350, y: 450 }, { x: 2150, y: 450 }, { x: 2950, y: 450 }, { x: 3750, y: 450 }],
+    quips: ['It\'s a hot day!', 'I need sunscreen SPF a million!', 'Solar flares incoming!', 'Is it getting hot in here?'],
+    facts: ['The Sun is a star: a giant ball of hot, glowing gas.', 'Its surface is about 5,500°C and its core is around 15 million°C!', 'About 1.3 million Earths could fit inside the Sun. Watch out for solar flares!'] },
+  { name: 'UY Scuti', bg: 'uy', emoji: '🌟', gravityText: '10%', g: 1100, jump: 800, width: 4700, need: 6, itemE: '✨', itemName: 'star dust', hazard: 'dust rocks', windStart: 6, windSpeed: 190, windName: 'STELLAR WIND COMING!',
+    sky: ['#2a0606', '#a8301c'], pc: ['#6a2018', '#d86a4a'], start: { x: 80, y: 450 }, wh: { x: 4400, y: 430 },
+    plats: [F(0, 450, 600, 70), F(820, 420, 200), F(1240, 380, 180), F(1640, 430, 200), F(2060, 380, 160), F(2440, 330, 200), F(2860, 400, 180), F(3260, 350, 200), F(3680, 420, 220), F(4120, 430, 500)],
+    items: [[920, 380], [1330, 340], [2140, 340], [2540, 290], [3360, 310], [3790, 380]],
+    enemies: [{ x: 350, y: 450, r: 120, e: '🔥' }, { x: 4300, y: 430, r: 100, e: '🔥' }, { x: 1100, y: 300, r: 100, e: '☄️', fly: 1 }, { x: 1950, y: 300, r: 120, e: '☄️', fly: 1 },
+      { x: 2750, y: 260, r: 120, e: '☄️', fly: 1 }, { x: 3600, y: 280, r: 100, e: '☄️', fly: 1 }],
+    cps: [{ x: 1300, y: 380 }, { x: 2100, y: 380 }, { x: 2950, y: 400 }, { x: 3750, y: 420 }],
+    quips: ['This star is HUGE!', 'So floaty!', 'Hold on to your helmet!', 'Red giants are so dramatic!'],
+    facts: ['UY Scuti is a red hypergiant, one of the biggest stars we know.', 'It is over 1,000 times wider than our Sun!', 'It is about 9,500 light-years away. Stay low when the stellar wind blows!'] },
+  { name: 'Stephenson 2-18', bg: 'steph', emoji: '⭐', gravityText: '15%', g: 1500, jump: 820, width: 4700, need: 7, itemE: '⭐', itemName: 'star dust', hazard: 'flare rocks',
+    sky: ['#1a0600', '#c85a14'], pc: ['#5a2a10', '#ffb347'], start: { x: 80, y: 450 }, wh: { x: 4400, y: 430 },
+    plats: [F(0, 450, 560, 70), F(740, 420, 160), M(1080, 400, 140, 0, 80, 1.2), F(1380, 340, 160), M(1700, 380, 130, 110, 0, 1.1), F(2080, 420, 170), F(2420, 360, 150),
+      M(2750, 350, 130, 0, 90, 1.3), F(3090, 400, 160), M(3430, 380, 130, 120, 0, 1.2), F(3800, 420, 170), F(4130, 430, 500)],
+    items: [[810, 380], [1450, 300], [2150, 380], [2490, 320], [3160, 360], [3880, 380], [4250, 390]],
+    enemies: [{ x: 2165, y: 420, r: 60, e: '👹' }, { x: 4300, y: 430, r: 120, e: '👹' }, { x: 1250, y: 230, r: 120, e: '☄️', fly: 1 }, { x: 2300, y: 250, r: 140, e: '☄️', fly: 1 }, { x: 3300, y: 260, r: 140, e: '☄️', fly: 1 }],
+    cps: [{ x: 800, y: 420 }, { x: 1450, y: 340 }, { x: 2480, y: 360 }, { x: 3150, y: 400 }, { x: 3850, y: 420 }],
+    quips: ['This star is even bigger!', 'Light takes HOURS to go around it!', 'I\'m a tiny dot!', 'Fireballs! Run!'],
+    facts: ['Stephenson 2-18 is a red supergiant, one of the largest stars ever found.', 'It is so big that light would need hours to travel once around it!', 'It lives in a star cluster about 19,000 light-years away. Dodge the flares!'] },
+  { name: 'Sagittarius A*', bg: 'sgr', emoji: '🕳️', gravityText: 'PULLING', g: 1800, jump: 800, width: 4700, need: 7, itemE: '💫', itemName: 'light bits', hazard: 'pull rocks',
+    sky: ['#000000', '#0a0418'], pc: ['#3a3350', '#9a8fcf'], start: { x: 80, y: 450 }, wh: { x: 4400, y: 430 },
+    plats: [F(0, 450, 520, 70), F(700, 420, 150), F(1030, 390, 140), M(1350, 380, 130, 0, 80, 1.2), F(1650, 350, 150), F(1980, 400, 150), M(2340, 380, 130, 110, 0, 1.1),
+      F(2700, 340, 150), F(3030, 390, 150), M(3360, 370, 130, 0, 90, 1.3), F(3660, 400, 160), F(4000, 430, 600)],
+    items: [[775, 380], [1100, 350], [1725, 310], [2055, 360], [2775, 300], [3105, 350], [3740, 360]],
+    enemies: [{ x: 300, y: 450, r: 120, e: '👾' }, { x: 3740, y: 400, r: 50, e: '👾' }, { x: 4300, y: 430, r: 120, e: '👾' }, { x: 1500, y: 230, r: 120, e: '🛸', fly: 1 },
+      { x: 2500, y: 240, r: 150, e: '🛸', fly: 1 }, { x: 3500, y: 250, r: 150, e: '🛸', fly: 1 }],
+    cps: [{ x: 760, y: 420 }, { x: 1090, y: 390 }, { x: 1700, y: 350 }, { x: 2760, y: 340 }, { x: 3720, y: 400 }],
+    quips: ['Careful, black hole!', 'Spaghettification? No thanks!', 'The pull is strong!', 'Even light can\'t escape!'],
+    facts: ['Sagittarius A* is the giant black hole at the center of our Milky Way galaxy.', 'It is about 4 million times heavier than our Sun!', 'Nothing, not even light, can escape a black hole once it gets too close. It will pull you left and right!'] },
+  { name: 'Edge of the Universe', bg: 'edge', emoji: '🌌', gravityText: 'changes!', g: 1800, jump: 780, width: 5400, need: 7, itemE: '🗝️', itemName: 'final keys', hazard: 'dust bolt rocks', windStart: 12,
+    zones: [{ x0: 0, x1: 1700, g: 900, j: 700, name: 'LOW GRAVITY', col: '#7df9ff' }, { x0: 1700, x1: 3300, g: 1800, j: 780, name: 'NORMAL GRAVITY', col: '#fff' }, { x0: 3300, x1: 99999, g: 2800, j: 900, name: 'HEAVY GRAVITY', col: '#ff9a6b' }],
+    sky: ['#0b0220', '#3a1070'], pc: ['#4a3a7a', '#b9a8ff'], start: { x: 80, y: 450 }, wh: { x: 5000, y: 450 },
+    plats: [G(0, 450, 600), F(900, 380, 180), F(1360, 330, 160), F(1740, 400, 200), F(2120, 400, 160), M(2460, 380, 130, 0, 80, 1.2), F(2760, 350, 160), F(3090, 400, 160),
+      G(3380, 450, 260), G(3770, 450, 240), F(3820, 340, 110), G(4140, 450, 240), G(4510, 450, 890)],
+    items: [[990, 340], [1440, 290], [1840, 360], [2200, 360], [2840, 310], [3870, 300], [4240, 410]],
+    enemies: [{ x: 350, y: 450, r: 150, e: '👾' }, { x: 3510, y: 450, r: 80, e: '👾' }, { x: 4800, y: 450, r: 150, e: '👾' }, { x: 1200, y: 230, r: 150, e: '🛸', fly: 1 }, { x: 2650, y: 240, r: 140, e: '🛸', fly: 1 }],
+    cps: [{ x: 950, y: 380 }, { x: 1800, y: 400 }, { x: 2170, y: 400 }, { x: 2800, y: 350 }, { x: 3450, y: 450 }, { x: 4600, y: 450 }],
+    quips: ['Almost there!', 'The edge of everything!', 'Gravity, make up your mind!', 'I can see forever!'],
+    facts: ['The observable universe is about 93 billion light-years wide!', 'It holds trillions of galaxies, each with billions of stars.', 'Nobody knows if the universe has an edge. It might go on forever! The gravity here keeps changing, so be ready!'] },
+];
+const PLANETS = ['Mars', 'Venus', 'Saturn', 'Jupiter', 'The Sun', 'UY Scuti', 'Stephenson 2-18', 'Sagittarius A*', 'Edge of the Universe'];
+
+// ---------- state ----------
+let state = 'title', lvl = 0, L = LEVELS[0], t = 0, shake = 0, deaths = 0, camX = 0, collected = 0, factIdx = 0, warp = 0, nextMsg = 0, msgT = 0, lt = 0;
+let hero, plats = [], items = [], enemies = [], cps = [], cp = { x: 80, y: 450 }, drops = [], rocks = [], strikes = [], windDir = 1, parts = [], texts = [], bgd = {}, fly = null;
+
+function newHero() {
+  hero = { x: cp.x, y: cp.y, vx: 0, vy: 0, kb: 0, face: 1, hp: 3, inv: 0, dead: false, dt: 0, rot: 0, on: null, coy: 0, buf: 0, jp: false, jumping: false, walk: 0, say: '', sayT: 0 };
+}
+function showFact(i) { factIdx = i; state = 'fact'; sfx.win(); }
+function startLevel(i) {
+  lvl = i; L = LEVELS[i]; state = 'play';
+  plats = L.plats.map(p => ({ ...p, bx: p.x, by: p.y, dx: 0, dy: 0 }));
+  items = L.items.map(([x, y]) => ({ x, y, got: false, ph: rnd(0, 6) }));
+  enemies = L.enemies.map(e => ({ ...e, ox: e.x, cx: e.x, cy: e.y, dead: false, ph: rnd(0, 6), vx: 0, vy: 0, rot: 0 }));
+  cps = L.cps.map(c => ({ ...c, on: false })); cp = { x: L.start.x, y: L.start.y };
+  collected = 0; drops = []; rocks = []; strikes = []; parts = []; texts = []; camX = 0; warp = 0; nextMsg = 0; lt = 0;
+  newHero(); genBG(); hero.inv = 1; say('Press SPACE to jump over gaps!', 3.5);
+}
+function say(s, d = 1.8) { hero.say = s; hero.sayT = d; }
+function floatText(x, y, s, c = '#fff') { texts.push({ x, y, s, c, t: 0 }); }
+function burst(x, y, n, cols) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = rnd(80, 380); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: rnd(.4, 1), size: rnd(4, 9), c: pick(cols), rot: 0, g: 800 }); }
+}
+
+// ---------- world play ----------
+const hit = (h, p) => h.x - 17 < p.x + p.w && h.x + 17 > p.x && h.y - 70 < p.y + p.h && h.y > p.y;
+
+function hurt(fromX) {
+  const h = hero;
+  if (h.inv > 0 || h.dead || state !== 'play') return;
+  h.hp--; h.inv = 1.4; h.kb = (h.x < fromX ? -1 : 1) * 380; h.vy = -380; shake = 10; sfx.ouch();
+  burst(h.x, h.y - 40, 10, ['#ff4d4d', '#ffd93d']);
+  if (h.hp <= 0) die(); else say(pick(['Ouch!', 'My toes!', 'Hey, rude!', 'That tickles!']), 1);
+}
+function die() {
+  const h = hero; h.dead = true; h.dt = 0; deaths++; h.vy = -900; h.vx = (h.x - camX < W / 2 ? 1 : -1) * 350; h.kb = 0; shake = 18; sfx.fall();
+  say(pick(['NOOOOOOO!', 'I\'M DEAAAAD!', 'TELL MY MOM I LOVE HERRR!', 'AAAAAAAAH!']), 2.4);
+}
+function respawn() {
+  const h = hero; h.hp = 3; h.dead = false; h.x = cp.x; h.y = cp.y; h.vx = h.vy = h.kb = 0; h.rot = 0; h.inv = 2; h.on = null;
+  drops = []; rocks = []; strikes = []; say('I\'m back!', 1.4);
+}
+function fallPit() {
+  const h = hero; h.hp--; sfx.ouch(); shake = 8;
+  if (h.hp <= 0) { h.hp = 3; deaths++; floatText(cp.x, cp.y - 120, 'Try again!', '#ffd93d'); }
+  h.x = cp.x; h.y = cp.y; h.vx = h.vy = h.kb = 0; h.inv = 1.5; say(pick(['Whoa!', 'Gravity, no thanks!', 'Oops!']), 1.2);
+}
+function enterWormhole() { if (state !== 'play') return; state = 'warp'; warp = 0; sfx.warp(); }
+
+function updatePlay(dt) {
+  const h = hero;
+  h.sayT -= dt; h.inv -= dt;
+  for (const p of plats) if (p.mx || p.my) {
+    const s = Math.sin(t * p.sp + p.ph), nx = p.bx + s * p.mx, ny = p.by + s * p.my; p.dx = nx - p.x; p.dy = ny - p.y; p.x = nx; p.y = ny;
+  }
+  // weather & hazards
+  let wind = 0;
+  const hz = L.hazard.split(' ');
+  const zone = (L.zones || []).find(z => h.x >= z.x0 && h.x < z.x1) || L, gv = zone.g, jv = zone.j || L.jump;
+  if (hz.includes('dust')) {
+    const ws = L.windStart || 10, spd = L.windSpeed || 150, ph = lt < ws ? 0 : (lt - ws) % 9, cyc = Math.floor((lt - ws) / 9);
+    if (lt >= ws && ph >= 5 && ph < 6 && !nextMsg) { nextMsg = 1; floatText(camX + W / 2, 140, L.windName || 'DUST STORM COMING!', '#fff'); sfx.ouch(); }
+    if (ph < 5) nextMsg = 0;
+    if (lt >= ws && ph >= 6) { wind = (cyc % 2 ? -1 : 1) * spd; windDir = cyc % 2 ? -1 : 1; }
+    hero.windNow = lt >= ws && ph >= 6;
+  }
+  if (hz.includes('pull')) wind = Math.sin(lt * .9) * 150;
+  if (hz.includes('rain') && lt > 3 && Math.random() < dt * 5.5) drops.push({ x: rnd(camX - 40, camX + W + 40), y: -20, vy: 520 });
+  if (hz.includes('rocks') && lt > 3 && Math.random() < dt * .55) rocks.push({ x: rnd(camX + 40, camX + W - 40), y: -60, warn: 1, vy: 0, r: 26, rot: 0 });
+  if (hz.includes('bolt') && lt > 3 && Math.random() < dt * .6) strikes.push({ type: 'bolt', x: clamp(h.x + rnd(-260, 260), 30, L.width - 30), y: GY, warn: .9, on: 0, dur: .3 });
+  if (hz.includes('flare') && lt > 3 && Math.random() < dt * .7) {
+    const near = plats.filter(p => p.x < h.x + 320 && p.x + p.w > h.x - 320);
+    if (near.length) { const p = pick(near), x = rnd(Math.max(p.x + 20, h.x - 320), Math.min(p.x + p.w - 20, h.x + 320)); if (x > p.x) strikes.push({ type: 'flare', x, y: p.y, warn: .9, on: 0, dur: .7, p }); }
+  }
+  if (!h.dead) {
+    const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD, jump = keys.ArrowUp || keys.KeyW || keys.Space;
+    const mx = (right ? 1 : 0) - (left ? 1 : 0);
+    if (mx) { h.face = mx; h.walk += dt * 14; }
+    if (h.on && (h.on.dx || h.on.dy)) { h.x += h.on.dx; h.y += h.on.dy; }
+    if (jump && !h.jp) h.buf = .12; h.jp = jump; h.buf -= dt; h.coy -= dt;
+    if (h.buf > 0 && h.coy > 0) { h.vy = -jv; h.buf = 0; h.coy = 0; h.jumping = true; sfx.jump(); }
+    if (!jump && h.vy < -jv * .45 && h.jumping) h.vy = -jv * .45;
+    h.vy = Math.min(1100, h.vy + gv * dt);
+    const vx = mx * 290 + h.kb + wind * (h.on ? .6 : 1); h.kb *= .9;
+    h.x += vx * dt;
+    for (const p of plats) if (hit(h, p)) { if (vx > 0 || (vx === 0 && h.x < p.x + p.w / 2)) h.x = p.x - 17; else h.x = p.x + p.w + 17; }
+    h.y += h.vy * dt; h.on = null;
+    for (const p of plats) if (hit(h, p)) {
+      if (h.vy >= 0) { h.y = p.y; h.vy = 0; h.on = p; h.coy = .1; h.jumping = false; } else { h.y = p.y + p.h + 70; h.vy = 0; }
+    }
+    h.x = clamp(h.x, 20, L.width - 20);
+    if (h.y > H + 200) fallPit();
+  } else {
+    h.vy += 1500 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += dt * 10; h.dt += dt;
+    if (h.dt > 2.4) respawn();
+  }
+  // camera
+  camX += (clamp(h.x - W * .4, 0, L.width - W) - camX) * Math.min(1, dt * 6);
+  // checkpoints & items & wormhole
+  for (const c of cps) if (!c.on && h.x > c.x && !h.dead) { c.on = true; cp = { x: c.x, y: c.y }; floatText(c.x, c.y - 120, 'Checkpoint!', '#7CFC00'); sfx.flag(); }
+  for (const it of items) if (!it.got && !h.dead && Math.hypot(it.x - h.x, it.y - (h.y - 35)) < 36) {
+    it.got = true; collected++; sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']);
+    floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) { say('Wormhole unlocked!', 2.2); }
+  }
+  if (!h.dead && Math.abs(h.x - L.wh.x) < 55 && Math.abs(h.y - L.wh.y) < 100) {
+    if (collected >= L.need) enterWormhole();
+    else if (t - msgT > 1.5) { msgT = t; floatText(L.wh.x, L.wh.y - 170, 'Need ' + (L.need - collected) + ' more ' + L.itemName + '!', '#fff'); }
+  }
+  // enemies
+  for (const e of enemies) {
+    if (e.dead) { e.vy += 1500 * dt; e.cx += e.vx * dt; e.cy += e.vy * dt; e.rot += dt * 14; continue; }
+    e.cx = e.ox + Math.sin(t * (e.fly ? 1.1 : .9) + e.ph) * e.r; e.cy = e.fly ? e.y + Math.sin(t * 2 + e.ph) * 40 : e.y;
+    const cy = e.fly ? e.cy : e.cy - 28;
+    if (!h.dead && Math.abs(h.x - e.cx) < 17 + 26 && h.y - 70 < cy + 26 && h.y > cy - 26) {
+      if (h.vy > 150 && h.y < cy + 5) { e.dead = true; e.vy = -500; e.vx = rnd(-200, 200); h.vy = -jv * .7; h.jumping = false; sfx.boing(); floatText(e.cx, cy - 40, pick(['BOING!', 'SPLAT!', 'BONK!', 'POOF!']), '#ffd93d'); burst(e.cx, cy, 10, ['#fff', '#ffd93d']); if (Math.random() < .3) say(pick(L.quips)); }
+      else hurt(e.cx);
+    }
+  }
+  // vents
+  for (const v of (L.vents || [])) {
+    const c = (t + v.ph) % v.per; v.on = c < v.per * .4; v.warn = !v.on && c > v.per * .4 + (v.per * .6 - .8);
+    if (v.on && !h.dead && Math.abs(h.x - v.x) < 17 + 24 && h.y > v.y - 150 && h.y - 70 < v.y) hurt(v.x);
+  }
+  // rain
+  for (const d of drops) {
+    d.y += d.vy * dt;
+    for (const p of plats) if (d.x > p.x && d.x < p.x + p.w && d.y > p.y && d.y < p.y + p.h) { d.dead = true; if (p.y > 0) burst(d.x, p.y, 2, ['#b6ff3b']); break; }
+    if (!h.dead && Math.abs(d.x - h.x) < 17 + 3 && d.y > h.y - 70 && d.y < h.y) { d.dead = true; hurt(d.x); }
+  }
+  drops = drops.filter(d => !d.dead && d.y < H + 30 && d.x > camX - 80 && d.x < camX + W + 80);
+  // falling space rocks
+  for (const r of rocks) {
+    r.rot += dt * 3;
+    if (r.warn > 0) { r.warn -= dt; continue; }
+    r.vy = Math.min(560, r.vy + 900 * dt); r.y += r.vy * dt;
+    for (const p of plats) if (r.x > p.x - 10 && r.x < p.x + p.w + 10 && r.y + r.r > p.y && r.y - r.r < p.y + p.h) { r.dead = true; burst(r.x, r.y, 10, ['#b9a98f', '#8a7a64']); shake = Math.max(shake, 5); break; }
+    if (!h.dead && Math.hypot(r.x - h.x, r.y - (h.y - 35)) < r.r + 20) { r.dead = true; hurt(r.x); }
+  }
+  rocks = rocks.filter(r => !r.dead && r.y < H + 80);
+  for (const k of strikes) {
+    if (k.p) k.y = k.p.y;
+    if (k.warn > 0) { k.warn -= dt; if (k.warn <= 0) { sfx.boom(); shake = Math.max(shake, 4); } continue; }
+    k.on += dt;
+    const hitX = Math.abs(h.x - k.x) < (k.type === 'bolt' ? 39 : 43), inY = k.type === 'bolt' ? true : (h.y > k.y - 170 && h.y - 70 < k.y);
+    if (hitX && inY && !h.dead && k.on < k.dur) hurt(k.x);
+  }
+  strikes = strikes.filter(k => k.on < k.dur);
+}
+
+function updateWarp(dt) { warp += dt; if (warp > 1.4) { if (lvl === LEVELS.length - 1) { state = 'win'; sfx.win(); genBG(); parts = []; } else startFly(lvl); } }
+
+// ---------- rocket flight ----------
+function startFly(i) {
+  state = 'fly'; parts = []; texts = [];
+  fly = { from: i, to: i + 1, d: i, dur: Math.min(45, 20 + i * 3), p: 0, x: 140, y: H / 2, hp: 3, inv: 1.5, objs: [], bul: [], spawn: 1.2, cd: 0, dead: false, dtm: 0, ck: 0, ex: 0, ey: 0, evx: 0, evy: 0, rot: 0, say: 'Hold on tight!', sayT: 2 };
+  genBG();
+}
+function spawnObj() {
+  const d = fly.d, r = Math.random(), sp = 260 + Math.min(d, 6) * 45;
+  if (r < .6) { const rr = rnd(22, 44); fly.objs.push({ k: 'rock', x: W + 60, y: rnd(40, H - 40), vx: -sp * rnd(.8, 1.3), vy: rnd(-40, 40), r: rr, hp: rr > 34 ? 2 : 1, rot: 0, rv: rnd(-2, 2) }); }
+  else if (r < .85) fly.objs.push({ k: 'comet', x: W + 60, y: rnd(40, H - 40), vx: -(520 + Math.min(d, 6) * 50), vy: rnd(-150, 150), r: 16, hp: 1, rot: 0, rv: 0 });
+  else fly.objs.push({ k: 'junk', x: W + 60, y: rnd(80, H - 80), vx: -sp * .8, vy: 0, base: 0, r: 28, hp: 1, rot: 0, rv: 1, ph: rnd(0, 6) });
+  const o = fly.objs[fly.objs.length - 1]; o.base = o.y;
+}
+function updateFly(dt) {
+  const f = fly; f.sayT -= dt; f.inv -= dt;
+  if (f.dead) {
+    f.dtm += dt; f.evy += 1200 * dt; f.ex += f.evx * dt; f.ey += f.evy * dt; f.rot += dt * 12;
+    if (f.dtm > 2.6) { f.dead = false; f.hp = 3; f.p = f.ck * f.dur; f.objs = []; f.bul = []; f.inv = 2; f.x = 140; f.y = H / 2; f.spawn = 1.5; f.say = 'Okay, one more try!'; f.sayT = 2; }
+    return;
+  }
+  f.p += dt;
+  if (f.p >= f.dur) { sfx.win(); if (LEVELS[f.to]) showFact(f.to); else { state = 'end'; } return; }
+  if (f.p > f.dur * .5 && f.ck < .5) { f.ck = .5; floatText(W / 2, 120, 'Checkpoint!', '#7CFC00'); sfx.flag(); }
+  const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  f.x = clamp(f.x + mx * 340 * dt, 60, 520); f.y = clamp(f.y + my * 340 * dt, 50, H - 50);
+  f.cd -= dt; if ((keys.KeyX || keys.Space || mouse.down) && f.cd <= 0) { f.cd = .22; f.bul.push({ x: f.x + 50, y: f.y }); sfx.pew(); }
+  f.spawn -= dt; if (f.spawn <= 0) { spawnObj(); f.spawn = Math.max(.3, .95 - Math.min(f.d, 5) * .12) * rnd(.7, 1.2); }
+  for (const b of f.bul) b.x += 800 * dt; f.bul = f.bul.filter(b => b.x < W + 40);
+  for (const o of f.objs) {
+    o.x += o.vx * dt; o.rot += o.rv * dt;
+    if (o.k === 'junk') { o.ph += dt * 3; o.y = o.base + Math.sin(o.ph) * 60; } else o.y += o.vy * dt;
+    for (const b of f.bul) if (!b.dead && !o.dead && Math.hypot(b.x - o.x, b.y - o.y) < o.r + 8) {
+      b.dead = true; o.hp--; burst(b.x, b.y, 4, ['#fff', '#ffd93d']);
+      if (o.hp <= 0) { o.dead = true; sfx.boom(); burst(o.x, o.y, 14, ['#fff', '#ffd93d', '#ff9f1c']); floatText(o.x, o.y - 30, pick(['BOOM!', 'POW!', 'KABLOOEY!', 'ZAP!']), '#ffd93d'); }
+    }
+    if (!o.dead && f.inv <= 0 && Math.hypot(o.x - f.x, o.y - f.y) < o.r * .85 + 26) {
+      o.dead = true; f.hp--; f.inv = 1.3; shake = 12; sfx.ouch(); burst(f.x, f.y, 12, ['#ff4d4d', '#ffd93d']);
+      if (f.hp <= 0) { f.dead = true; f.dtm = 0; deaths++; f.ex = f.x; f.ey = f.y; f.evx = 330; f.evy = -750; sfx.fall(); sfx.boom(); burst(f.x, f.y, 40, ['#fff', '#ffd93d', '#ff9f1c', '#ff4d4d']); f.say = pick(['NOOOOOO!', 'MY ROCKET!!', 'WAAAAAAH!']); f.sayT = 2.5; }
+      else { f.say = pick(['Ouch!', 'Watch it!', 'Rude rock!']); f.sayT = 1; }
+    }
+  }
+  f.bul = f.bul.filter(b => !b.dead); f.objs = f.objs.filter(o => !o.dead && o.x > -100);
+}
+
+// ---------- drawing helpers ----------
+function circ(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function txt(s, x, y, size, col = '#fff', align = 'center', stroke = '#111') {
+  ctx.font = `bold ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = size / 5; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function emoji(e, x, y, size, rot = 0, sx = 1, sy = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.font = `${size}px ${EMO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000'; ctx.fillText(e, 0, 0); ctx.restore();
+}
+function wrap(s, x, y, maxW, lh, size, col = '#fff') {
+  ctx.font = `bold ${size}px ${FONT}`; const words = s.split(' '); let line = '', yy = y;
+  for (const w of words) { const test = line + w + ' '; if (ctx.measureText(test).width > maxW && line) { txt(line.trim(), x, yy, size, col, 'center', 'rgba(0,0,0,.5)'); line = w + ' '; yy += lh; } else line = test; }
+  txt(line.trim(), x, yy, size, col, 'center', 'rgba(0,0,0,.5)'); return yy;
+}
+function planetBody(name, x, y, r) {
+  if (name === 'Sagittarius A*') {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-.35);
+    const cols = ['rgba(255,120,30,.8)', 'rgba(255,170,60,.8)', 'rgba(255,220,140,.9)', 'rgba(255,255,255,.9)'];
+    for (let i = 0; i < 4; i++) { ctx.strokeStyle = cols[i]; ctx.lineWidth = r * (.22 - i * .04); ctx.beginPath(); ctx.ellipse(0, 0, r * (1.9 - i * .2), r * (.55 - i * .07), 0, 0, 7); ctx.stroke(); }
+    ctx.restore(); circ(x, y, r * .75, '#000'); ctx.strokeStyle = 'rgba(255,230,160,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * .76, 0, 7); ctx.stroke(); return;
+  }
+  if (name === 'Edge of the Universe') {
+    for (let i = 0; i < 6; i++) { ctx.strokeStyle = ['#b57bff', '#7df9ff', '#fff'][i % 3]; ctx.globalAlpha = .8 - i * .1; ctx.lineWidth = r * .08; ctx.beginPath(); ctx.ellipse(x, y, r * (1.2 - i * .15), r * (.7 - i * .08), t * (i % 2 ? 1 : -1) + i, 0, 5.5); ctx.stroke(); }
+    ctx.globalAlpha = 1; circ(x, y, r * .25, '#fff'); return;
+  }
+  const C = { Mars: ['#e0613a', '#7a2410'], Venus: ['#f4cf72', '#b3702a'], Saturn: ['#ecd5a0', '#a8884f'], Jupiter: ['#e0a870', '#9a5a30'],
+    'The Sun': ['#fff3a0', '#ff9a1f'], 'UY Scuti': ['#ff7a5a', '#8a1a10'], 'Stephenson 2-18': ['#ffb060', '#a83a10'] }[name] || ['#888', '#333'];
+  if (['The Sun', 'UY Scuti', 'Stephenson 2-18'].includes(name)) {
+    const hg = ctx.createRadialGradient(x, y, r * .8, x, y, r * 1.7); hg.addColorStop(0, 'rgba(255,200,100,.5)'); hg.addColorStop(1, 'rgba(255,150,50,0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, 7); ctx.fill();
+  }
+  if (name === 'Saturn') { ctx.strokeStyle = '#d9c08a'; ctx.lineWidth = r * .2; ctx.beginPath(); ctx.ellipse(x, y, r * 1.9, r * .5, -.3, Math.PI, 2 * Math.PI); ctx.stroke(); }
+  const g = ctx.createRadialGradient(x - r * .35, y - r * .35, r * .1, x, y, r); g.addColorStop(0, C[0]); g.addColorStop(1, C[1]);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  if (['Venus', 'Saturn', 'Jupiter'].includes(name)) {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip(); ctx.fillStyle = 'rgba(120,70,20,.18)';
+    for (let i = -3; i <= 3; i++) ctx.fillRect(x - r, y + i * r * .28 - r * .05, r * 2, r * .1);
+    if (name === 'Jupiter') circ(x + r * .35, y + r * .25, r * .16, 'rgba(190,60,30,.8)');
+    ctx.restore();
+  } else if (name === 'Mars') circ(x - r * .3, y + r * .2, r * .14, 'rgba(90,20,5,.3)');
+  else { circ(x - r * .3, y + r * .2, r * .12, 'rgba(120,40,0,.25)'); circ(x + r * .3, y - r * .3, r * .09, 'rgba(120,40,0,.25)'); }
+  if (name === 'Saturn') { ctx.strokeStyle = '#e6d3a3'; ctx.lineWidth = r * .2; ctx.beginPath(); ctx.ellipse(x, y, r * 1.9, r * .5, -.3, 0, Math.PI); ctx.stroke(); }
+}
+function genBG() {
+  const mk = (n, w, hmin, hmax) => [...Array(n)].map((_, i) => ({ x: i * w * .8 + rnd(-20, 20), w: w * rnd(.9, 1.5), h: rnd(hmin, hmax) }));
+  bgd = {
+    stars: [...Array(120)].map(() => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(.8, 2.4), p: rnd(0, 6), l: Math.floor(rnd(0, 3)) })),
+    far: mk(50, 220, 90, 190), near: mk(60, 180, 50, 130),
+    rocks: [...Array(14)].map(() => ({ x: rnd(0, 3000), y: rnd(60, 420), r: rnd(8, 24) })),
+    bands: [...Array(6)].map(() => ({ x: rnd(0, W), y: rnd(30, 330), w: rnd(200, 500), v: rnd(8, 22) })),
+  };
+}
+function mountains(arr, f, base, color) {
+  ctx.fillStyle = color;
+  for (const m of arr) {
+    const x = m.x - camX * f; if (x < -m.w || x > W) continue;
+    ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x + m.w / 2, base - m.h); ctx.lineTo(x + m.w, base); ctx.fill();
+  }
+}
+function disc(x, y, r, c1, c2) { const g = ctx.createRadialGradient(x, y, r * .2, x, y, r); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function starsBG() { for (const s of bgd.stars) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 2 + s.p); circ(s.x, s.y, s.s, '#fff'); } ctx.globalAlpha = 1; }
+function drawWorldBG() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const B = L.bg || L.name.toLowerCase();
+  if (B === 'saturn') {
+    starsBG(); planetBody('Saturn', 700 - camX * .03, 190, 115); circ(200 - camX * .05, 90, 18, '#cfd2dc'); circ(330 - camX * .06, 380, 10, '#b9a98f');
+    for (const r of bgd.rocks) { const x = r.x - camX * .3; if (x > -30 && x < W + 30) circ(x, r.y, r.r, 'rgba(190,175,150,.35)'); }
+  } else if (B === 'venus') {
+    for (const b of bgd.bands) { b.x = (b.x + b.v * .016) % (W + 400); ctx.fillStyle = 'rgba(255,235,170,.25)'; ctx.beginPath(); ctx.ellipse(b.x - 200, b.y, b.w / 2, 18, 0, 0, 7); ctx.fill(); }
+    const hz = ctx.createLinearGradient(0, GY - 160, 0, GY + 20); hz.addColorStop(0, 'rgba(255,90,20,0)'); hz.addColorStop(1, 'rgba(255,90,20,.5)'); ctx.fillStyle = hz; ctx.fillRect(0, GY - 160, W, 180);
+    mountains(bgd.far, .15, GY + 20, '#8a4a14'); mountains(bgd.near, .4, GY + 20, '#b0661e');
+  } else if (B === 'mars') {
+    circ(780, 110, 34, 'rgba(255,245,215,.4)'); circ(780, 110, 24, '#fff3d6');
+    mountains(bgd.far, .15, GY + 20, '#c4673f'); mountains(bgd.near, .4, GY + 20, '#a84e2c');
+  } else if (B === 'jupiter') {
+    for (const b of bgd.bands) { b.x = (b.x + b.v * .016) % (W + 400); ctx.fillStyle = 'rgba(240,210,160,.22)'; ctx.beginPath(); ctx.ellipse(b.x - 200, b.y, b.w, 22, 0, 0, 7); ctx.fill(); }
+    disc(700 - camX * .04, 190, 150, 'rgba(210,80,50,.55)', 'rgba(120,30,20,0)');
+    mountains(bgd.far, .15, GY + 20, '#6a3f24'); mountains(bgd.near, .4, GY + 20, '#8a5a3a');
+    if (Math.sin(t * 3.1) * Math.sin(t * 1.3) > .96) { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(0, 0, W, H); }
+  } else if (B === 'sun') {
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(255,230,120,.55)'; ctx.lineWidth = 12; ctx.beginPath(); ctx.ellipse(250 + i * 300 - camX * .05 * (i + 1), GY + 40, 140, 150 + i * 40 + Math.sin(t * 1.5 + i) * 20, 0, Math.PI, 2 * Math.PI); ctx.stroke(); }
+    mountains(bgd.far, .15, GY + 20, '#e8741a'); mountains(bgd.near, .4, GY + 20, '#c24e0c');
+    for (let i = 0; i < 5; i++) circ(((i * 230 + 80) - camX * .25 + 2000 * W) % W, 200 + (i * 53) % 150, 22 + i * 4, 'rgba(70,20,0,.3)');
+  } else if (B === 'uy' || B === 'steph') {
+    starsBG(); const c = B === 'uy' ? ['#ff7a5a', '#7a1a10'] : ['#ffb060', '#8a3a08'];
+    disc(620 - camX * .03, 270, B === 'uy' ? 360 : 300, c[0], c[1]);
+    for (const b of bgd.bands) { b.x = (b.x + b.v * .016) % (W + 400); ctx.fillStyle = 'rgba(60,10,0,.18)'; ctx.beginPath(); ctx.ellipse(b.x - 200, b.y + 80, b.w / 2, 16, 0, 0, 7); ctx.fill(); }
+    for (const r of bgd.rocks) { const x = r.x - camX * .3; if (x > -30 && x < W + 30) circ(x, r.y, r.r * .3, 'rgba(255,200,150,.5)'); }
+  } else if (B === 'sgr') {
+    starsBG(); planetBody('Sagittarius A*', 640 - camX * .04, 230, 100);
+  } else if (B === 'edge') {
+    starsBG();
+    for (let i = 0; i < 5; i++) { const x = (i * 260 + 120) - camX * (.05 + i * .01); ctx.save(); ctx.translate(x, 100 + i * 70); ctx.rotate(i + t * .05); ctx.fillStyle = 'rgba(190,160,255,.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 90, 26, 0, 0, 7); ctx.fill(); ctx.rotate(1.2); ctx.beginPath(); ctx.ellipse(0, 0, 80, 22, 0, 0, 7); ctx.fill(); circ(0, 0, 10, 'rgba(255,255,255,.7)'); ctx.restore(); }
+    disc(W - camX * .02, 270, 260, 'rgba(255,255,255,.35)', 'rgba(180,120,255,0)');
+  }
+}
+function drawChasm() {
+  const cc = L.chasm || (L.name === 'Mars' ? ['#5a2410', '#0a0302'] : L.name === 'Venus' ? ['#4a2408', '#0a0302'] : null);
+  if (!cc) return;
+  const g = ctx.createLinearGradient(0, GY + 20, 0, H); g.addColorStop(0, cc[0]); g.addColorStop(1, cc[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, GY + 20, W, H - GY - 20);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(i * 90 + 10, GY + 20); ctx.lineTo(i * 90 + 40, GY + 20); ctx.lineTo(i * 90 + 25, GY + 20 + 24 + (i % 3) * 14); ctx.fill(); }
+}
+function drawPlat(p) {
+  if (p.x - camX > W + 20 || p.x + p.w - camX < -20) return;
+  const x = p.x;   // already inside the camera translate
+  const C = L.pc || { Mars: ['#b5532f', '#e0814f'], Venus: ['#a8741f', '#e8b84a'], Saturn: ['#a99b80', '#efe2c8'] }[L.name];
+  ctx.fillStyle = C[0]; rr(x, p.y, p.w, Math.min(p.h, H + 200 - p.y), 8); ctx.fill();
+  ctx.fillStyle = C[1]; rr(x, p.y, p.w, 12, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 20; i < p.w - 10; i += 46) { ctx.beginPath(); ctx.ellipse(x + i, p.y + 28 + (i * 7 % 30), 9, 5, 0, 0, 7); ctx.fill(); }
+  if (p.mx || p.my) { ctx.fillStyle = '#ffd93d'; ctx.fillRect(x + 6, p.y + 18, p.w - 12, 4); }
+}
+
+function drawSuitAyan(h, scale = 1) {
+  ctx.save(); ctx.translate(h.x, h.y); ctx.scale(scale, scale);
+  if (!h.dead) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 3, 24, 6, 0, 0, 7); ctx.fill(); if (h.inv > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = .4; }
+  else { ctx.translate(0, -40); ctx.rotate(h.rot); ctx.translate(0, 40); }
+  ctx.scale(h.face, 1);
+  const air = h.on === null && !h.dead && h.y < 449, sw = air ? 10 : Math.sin(h.walk) * 10;
+  ctx.fillStyle = '#e4eaf2'; rr(-14 + sw, -24, 12, 24, 5); ctx.fill(); rr(2 - sw, -24, 12, 24, 5); ctx.fill();
+  ctx.fillStyle = '#7b8798'; rr(-16 + sw, -8, 16, 8, 4); ctx.fill(); rr(1 - sw, -8, 16, 8, 4); ctx.fill();
+  ctx.fillStyle = '#8f9bad'; rr(-24, -64, 14, 36, 6); ctx.fill();          // backpack
+  ctx.fillStyle = '#f2f6fb'; rr(-17, -64, 34, 42, 12); ctx.fill();         // suit
+  ctx.fillStyle = '#ff7a1a'; ctx.fillRect(-17, -44, 34, 6);
+  circ(6, -52, 7, '#ff3b3b'); txt('A', 6, -52, 11, '#fff', 'center', '#a00');
+  circ(0, -84, 25, '#f2f6fb');                                            // helmet ring
+  circ(0, -84, 21, '#f5c18c');                                            // face
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(0, -88, 21, Math.PI, 0); ctx.fill();
+  if (h.dead) {
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 3;
+    for (const ex of [-7, 9]) { ctx.beginPath(); ctx.moveTo(ex - 4, -90); ctx.lineTo(ex + 4, -82); ctx.moveTo(ex + 4, -90); ctx.lineTo(ex - 4, -82); ctx.stroke(); }
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.ellipse(1, -72, 6, 7, 0, 0, 7); ctx.fill();
+  } else {
+    for (const ex of [-7, 9]) { circ(ex, -86, 5.5, '#fff'); circ(ex + 2, -85, 2.8, '#222'); }
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1, -77, 7, .2, Math.PI - .2); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(150,220,255,.28)'; ctx.beginPath(); ctx.arc(0, -84, 21, 0, 7); ctx.fill();   // glass
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-9, -95, 6, 3, -.6, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function bubble(s, x, y) {
+  ctx.font = `bold 20px ${FONT}`; const w = ctx.measureText(s).width + 28; x = clamp(x, w / 2 + 6, W - w / 2 - 6); y = Math.max(y, 30);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 3; rr(x - w / 2, y - 18, w, 36, 14); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 8, y + 17); ctx.lineTo(x, y + 30); ctx.lineTo(x + 8, y + 17); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.fillStyle = '#222'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y + 1);
+}
+function drawRocket(x, y, scale = 1, rot = 0, flame = true) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale); ctx.rotate(rot);
+  if (flame) { const fl = 22 + Math.random() * 14; ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.moveTo(-40, -8); ctx.lineTo(-40 - fl, 0); ctx.lineTo(-40, 8); ctx.fill(); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.moveTo(-40, -5); ctx.lineTo(-40 - fl * .6, 0); ctx.lineTo(-40, 5); ctx.fill(); }
+  ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.moveTo(-30, -10); ctx.lineTo(-52, -34); ctx.lineTo(-10, -14); ctx.fill(); ctx.beginPath(); ctx.moveTo(-30, 10); ctx.lineTo(-52, 34); ctx.lineTo(-10, 14); ctx.fill();
+  ctx.fillStyle = '#f2f6fb'; ctx.beginPath(); ctx.ellipse(-4, 0, 44, 18, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.moveTo(26, -14); ctx.quadraticCurveTo(54, 0, 26, 14); ctx.fill();
+  circ(-2, -2, 11, '#6ec6ff'); circ(-2, -2, 7, '#f5c18c'); circ(-4, -4, 1.6, '#222'); circ(1, -4, 1.6, '#222');
+  ctx.restore();
+}
+
+function drawSpaceBG(p) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#02020f'); g.addColorStop(1, '#1a0f3a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const s of bgd.stars) { const sp = (s.l + 1) * 140 * (state === 'fly' ? 1 : .2); s.x -= sp * .016; if (s.x < 0) { s.x = W; s.y = rnd(0, H); } ctx.globalAlpha = .4 + .4 * Math.sin(t * 2 + s.p); circ(s.x, s.y, s.s * (s.l + 1) * .6, '#fff'); } ctx.globalAlpha = 1;
+}
+
+function drawWorld() {
+  ctx.save(); if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  drawWorldBG();
+  // far wormhole glow hint
+  drawChasm();
+  ctx.save(); ctx.translate(-camX, 0);
+  plats.forEach(drawPlat);
+  for (const v of (L.vents || [])) {
+    circ(v.x, v.y - 3, 22, (v.on || v.warn) ? '#ff5a1f' : '#3a1c0a');
+    if (v.warn) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 30); circ(v.x, v.y - 3, 14, '#ffd93d'); ctx.globalAlpha = 1; }
+    if (v.on) { const gg = ctx.createLinearGradient(0, v.y - 150, 0, v.y); gg.addColorStop(0, 'rgba(255,200,40,0)'); gg.addColorStop(1, 'rgba(255,90,20,.9)'); ctx.fillStyle = gg; rr(v.x - 22, v.y - 150, 44, 150, 18); ctx.fill(); for (let i = 0; i < 3; i++) emoji('🔥', v.x + Math.sin(t * 20 + i) * 6, v.y - 30 - i * 45, 40); }
+  }
+  for (const c of cps) { ctx.fillStyle = '#ddd'; ctx.fillRect(c.x - 2, c.y - 70, 4, 70); emoji(c.on ? '🟢' : '🚩', c.x + 14, c.y - 62, 28); }
+  // wormhole
+  const wx = L.wh.x, wy = L.wh.y - 75, open = collected >= L.need;
+  for (let i = 0; i < 6; i++) { ctx.save(); ctx.translate(wx, wy); ctx.rotate(t * (open ? 2.5 : .6) * (i % 2 ? 1 : -1) + i); ctx.strokeStyle = open ? ['#7df9ff', '#b57bff', '#fff'][i % 3] : '#555a66'; ctx.lineWidth = 5; ctx.globalAlpha = .9 - i * .1; ctx.beginPath(); ctx.ellipse(0, 0, 62 - i * 9, 36 - i * 5, i * .5, 0, 5.2); ctx.stroke(); ctx.restore(); }
+  circ(wx, wy, 14, open ? '#fff' : '#222'); if (!open) txt('🔒', wx, wy - 6, 22);
+  for (const it of items) if (!it.got) { emoji(L.itemE, it.x, it.y + Math.sin(t * 3 + it.ph) * 6, 34, Math.sin(t * 2 + it.ph) * .2); }
+  for (const e of enemies) {
+    const cy = e.fly ? e.cy : e.cy - 28;
+    if (!e.dead && !e.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.cx, e.cy + 2, 22, 6, 0, 0, 7); ctx.fill(); }
+    const wob = Math.sin(t * 9 + e.ph) * .07; emoji(e.e, e.cx, cy, 56, e.dead ? e.rot : wob, 1 + wob, 1 - wob);
+  }
+  for (const r of rocks) { if (r.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 20); txt('!', r.x, 40, 40, '#ff4d4d'); ctx.globalAlpha = 1; } else { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); circ(0, 0, r.r, '#8a7a64'); circ(-8, -6, 7, '#6e604d'); circ(9, 7, 5, '#6e604d'); ctx.restore(); } }
+  for (const d of drops) { ctx.strokeStyle = '#b6ff3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(d.x, d.y - 14); ctx.lineTo(d.x, d.y); ctx.stroke(); circ(d.x, d.y, 3, '#e6ff9a'); }
+  for (const k of strikes) {
+    if (k.warn > 0) {
+      ctx.globalAlpha = .5 + .5 * Math.sin(t * 30);
+      if (k.type === 'bolt') { ctx.strokeStyle = '#fff6a0'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(k.x, 0); ctx.lineTo(k.x, GY); ctx.stroke(); ctx.setLineDash([]); emoji('⚡', k.x, 30, 36); }
+      else { circ(k.x, k.y - 3, 22, '#ff9a1f'); circ(k.x, k.y - 3, 12, '#fff3a0'); }
+      ctx.globalAlpha = 1;
+    } else if (k.type === 'bolt') {
+      ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(k.x, 0); for (let y = 40; y < GY; y += 40) ctx.lineTo(k.x + Math.sin(y * 7 + k.on * 50) * 24, y); ctx.lineTo(k.x, GY);
+      ctx.strokeStyle = 'rgba(160,120,255,.4)'; ctx.lineWidth = 28; ctx.stroke(); ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 10; ctx.stroke();
+    } else {
+      const gg = ctx.createLinearGradient(0, k.y - 170, 0, k.y); gg.addColorStop(0, 'rgba(255,230,80,0)'); gg.addColorStop(1, 'rgba(255,90,20,.95)'); ctx.fillStyle = gg; rr(k.x - 26, k.y - 170, 52, 170, 22); ctx.fill();
+      for (let i = 0; i < 3; i++) emoji('🔥', k.x + Math.sin(t * 20 + i) * 6, k.y - 30 - i * 50, 44);
+    }
+  }
+  drawSuitAyan(hero);
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore(); ctx.globalAlpha = 1; }
+  for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28 + Math.sin(x.t * 10) * 2, x.c); ctx.globalAlpha = 1; }
+  ctx.restore();
+  // dust storm overlay
+  if (L.hazard.includes('dust') && hero.windNow) {
+    ctx.fillStyle = 'rgba(190,100,50,.28)'; ctx.fillRect(0, 0, W, H);
+    const dir = windDir; ctx.strokeStyle = 'rgba(255,220,180,.5)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 40; i++) { const x = ((i * 97 + t * 700 * dir) % W + W) % W, y = (i * 53) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 40 * dir, y + 4); ctx.stroke(); }
+    txt(dir > 0 ? 'Wind →' : '← Wind', W / 2, 100, 30, '#fff');
+  }
+  if (hero.sayT > 0) bubble(hero.say, hero.x - camX, hero.y - (hero.dead ? 100 : 150));
+  drawHUD(); ctx.restore();
+}
+function drawHUD() {
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(10, 10, 250, 74, 14); ctx.fill();
+  for (let i = 0; i < 3; i++) emoji(i < hero.hp ? '❤️' : '🖤', 36 + i * 38, 34, 30);
+  txt(L.emoji + ' ' + L.name + ' · gravity ' + L.gravityText, 24, 66, 16, '#fff', 'left');
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(W - 230, 10, 220, 50, 14); ctx.fill();
+  emoji(L.itemE, W - 205, 35, 30); txt(collected + ' / ' + L.need + ' ' + L.itemName.split(' ')[1], W - 180, 35, 20, collected >= L.need ? '#7CFC00' : '#fff', 'left');
+  if (collected >= L.need) txt('Find the wormhole! →', W - 120, 80, 18, '#7df9ff');
+  const i = LEVELS.indexOf(L); txt('Level ' + (i + 1) + ' of 9', W / 2, 22, 18, '#fff');
+  const zn = (L.zones || []).find(z => hero.x >= z.x0 && hero.x < z.x1); if (zn) txt(zn.name, W / 2, 50, 22, zn.col);
+  if (L.hazard.includes('pull') && !hero.dead) { const pw = Math.sin(lt * .9) * 150; if (Math.abs(pw) > 50) txt(pw > 0 ? 'Black hole pull →' : '← Black hole pull', W / 2, 80, 24, '#ffb86b'); }
+}
+function drawWarp() {
+  drawWorld(); const k = Math.min(1, warp / 1.4);
+  ctx.save(); ctx.translate(W / 2, H / 2); for (let i = 0; i < 12; i++) { ctx.rotate(warp * 3 + i * .5); ctx.strokeStyle = ['#7df9ff', '#b57bff', '#fff'][i % 3]; ctx.globalAlpha = k; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(0, 0, Math.max(2, 40 + k * 700 - i * 25), Math.max(1, (40 + k * 700 - i * 25) * .55), 0, 0, 5.5); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = k * k; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  txt('WHOOOOOOSH!', W / 2, H / 2, 70, '#7df9ff');
+}
+function drawFly() {
+  const f = fly; ctx.save(); if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  drawSpaceBG(); const k = f.p / f.dur;
+  planetBody(PLANETS[f.to], W + 40 - k * 120, H / 2 - 20, 20 + k * 230);
+  for (const o of f.objs) {
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
+    if (o.k === 'rock') { circ(0, 0, o.r, '#8a8fa3'); circ(-o.r * .3, -o.r * .2, o.r * .25, '#6c7185'); circ(o.r * .3, o.r * .3, o.r * .18, '#6c7185'); if (o.hp > 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, o.r + 4, 0, 7); ctx.stroke(); } }
+    else if (o.k === 'comet') { ctx.rotate(-o.rot); ctx.fillStyle = 'rgba(120,200,255,.5)'; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(90, 0); ctx.lineTo(0, 14); ctx.fill(); circ(0, 0, 16, '#e8fbff'); }
+    else { ctx.restore(); emoji('🛰️', o.x, o.y, 54, Math.sin(o.ph) * .4); continue; }
+    ctx.restore();
+  }
+  ctx.fillStyle = '#7df9ff'; for (const b of f.bul) { rr(b.x - 12, b.y - 3, 24, 6, 3); ctx.fill(); }
+  if (!f.dead) { if (f.inv > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = .4; drawRocket(f.x, f.y, 1); ctx.globalAlpha = 1; }
+  else { const hh = { x: f.ex, y: f.ey + 40, face: 1, dead: true, rot: f.rot, inv: 0, noCam: true, walk: 0, on: null }; drawSuitAyan(hh); }
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size / 2); ctx.globalAlpha = 1; }
+  for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28, x.c); ctx.globalAlpha = 1; }
+  if (f.sayT > 0) bubble(f.say, f.dead ? f.ex : f.x, (f.dead ? f.ey : f.y) - 70);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(10, 10, 140, 50, 14); ctx.fill(); for (let i = 0; i < 3; i++) emoji(i < f.hp ? '❤️' : '🖤', 36 + i * 38, 34, 28);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(W / 2 - 200, H - 36, 400, 20, 10); ctx.fill(); ctx.fillStyle = '#7df9ff'; rr(W / 2 - 197, H - 33, 394 * k, 14, 7); ctx.fill();
+  txt('Flying to ' + PLANETS[f.to] + '!  (arrows move, X shoots)', W / 2, H - 52, 18);
+}
+function drawCard(title, lines, foot) {
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(W / 2 - 400, 50, 800, 440, 24); ctx.fill(); ctx.strokeStyle = '#7df9ff'; ctx.lineWidth = 4; ctx.stroke();
+  txt(title, W / 2, 100, 48, '#ffd93d'); let y = 170;
+  for (const l of lines) { y = wrap(l, W / 2, y, 700, 28, 22) + 52; }
+  txt(foot, W / 2, 460 + Math.sin(t * 5) * 4, 24, '#7df9ff');
+}
+function drawFact() {
+  drawSpaceBG(); const n = PLANETS[factIdx]; planetBody(n, 150, 270, 90 + Math.sin(t) * 4); const Lx = LEVELS[factIdx];
+  if (Lx) { drawCard('Welcome to ' + n + '!', [...Lx.facts, 'Mission: collect ' + Lx.need + ' ' + Lx.itemName + ' to open the wormhole!'], 'Press ENTER or click to land'); }
+}
+function drawEnd() {
+  drawSpaceBG(); planetBody('Jupiter', 150, 270, 90);
+  drawCard('You reached Jupiter!', ['Great job, Ayan! You beat Mars, Venus and Saturn.', 'More worlds are coming: Jupiter, the Sun, UY Scuti, Stephenson 2-18 and the black hole!', 'Rocket crashes so far: ' + deaths], 'Press ENTER for the title screen');
+}
+function drawWin() {
+  drawSpaceBG(); planetBody('Edge of the Universe', 150, 270, 90);
+  drawCard('YOU FOUND THE EDGE!', ['Ayan flew from Mars all the way to the edge of the universe!', 'Nobody knows what is out there, so maybe the next adventure is yours!', 'Times Ayan fell over dramatically: ' + deaths], 'Press ENTER for the title screen');
+  for (const p of parts) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size / 2); }
+}
+function drawTitle() {
+  drawSpaceBG(); planetBody('Saturn', 780, 330, 80); planetBody('Mars', 120, 420, 40);
+  ctx.save(); ctx.translate(W / 2, 110); ctx.rotate(Math.sin(t * 2) * .03); txt('AYAN', 0, -22, 90, '#ffd93d'); txt('EDGE OF THE UNIVERSE', 0, 50, 48, '#7df9ff'); ctx.restore();
+  drawRocket(W / 2 + Math.sin(t * 1.5) * 40, 300 + Math.cos(t * 2) * 15, 2);
+  txt('Mars · Venus · Saturn · Jupiter · Sun · UY Scuti · Stephenson 2-18 · Black Hole', W / 2, 395, 18, '#fff');
+  txt('Press ENTER or click to start!', W / 2, 450 + Math.sin(t * 5) * 5, 34, '#fff');
+  txt('Testing: keys 1-9 = jump to a world. In a world: L = go to wormhole, P = skip to the rocket flight', W / 2, 515, 14, '#9fb3c8');
+}
+
+// ---------- loop ----------
+function update(dt) {
+  t += dt; shake = Math.max(0, shake - dt * 30);
+  parts.forEach(p => { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 8; p.life -= dt; }); parts = parts.filter(p => p.life > 0);
+  texts.forEach(x => { x.t += dt; x.y -= 50 * dt; }); texts = texts.filter(x => x.t < 1.1);
+  if (state === 'win' && Math.random() < .6) parts.push({ x: rnd(0, W), y: -10, vx: rnd(-50, 50), vy: rnd(80, 220), life: 3, size: rnd(5, 10), c: pick(['#ff4d6d', '#ffd93d', '#6bcb77', '#4d96ff', '#c77dff']), rot: 0, g: 40 });
+  if (state === 'play') { lt += dt; updatePlay(dt); } else if (state === 'warp') updateWarp(dt); else if (state === 'fly') updateFly(dt);
+}
+function draw() {
+  if (state === 'title') drawTitle();
+  else if (state === 'play') drawWorld();
+  else if (state === 'warp') drawWarp();
+  else if (state === 'fly') drawFly();
+  else if (state === 'fact') drawFact();
+  else if (state === 'end') drawEnd();
+  else if (state === 'win') drawWin();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  try { update(dt); draw(); } catch (e) { console.error(e); }   // never let one error freeze the game
+  requestAnimationFrame(frame);
+}
+genBG(); newHero();
+if (typeof location !== 'undefined') { const q = +new URLSearchParams(location.search).get('level'); if (q >= 1 && q <= LEVELS.length) startLevel(q - 1); }
+requestAnimationFrame(frame);
+
+</script></body></html>
