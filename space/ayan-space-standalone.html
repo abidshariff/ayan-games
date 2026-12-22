@@ -28,7 +28,7 @@ addEventListener('keydown', e => {
   if (!e.repeat) onPress(e.code);
 });
 addEventListener('keyup', e => setKey(e, false));
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; if (state === 'play' || state === 'fly') paused = true; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; if (state === 'play' || state === 'fly' || state === 'dm') paused = true; });
 function cvPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
 const inR = (x, y, b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 const PB = { x: W / 2 + 90, y: 6, w: 46, h: 36 }, BTN_RESUME = { x: W / 2 - 110, y: 300, w: 220, h: 56 };
@@ -36,7 +36,7 @@ const BTN_CONT = { x: W / 2 - 250, y: 350, w: 240, h: 64 }, BTN_QUIT = { x: W / 
 cv.addEventListener('mousedown', e => {
   const [x, y] = cvPos(e);
   if (paused) { if (inR(x, y, BTN_RESUME) || inR(x, y, PB)) paused = false; return; }
-  if ((state === 'play' || state === 'fly') && inR(x, y, PB)) { paused = true; return; }
+  if ((state === 'play' || state === 'fly' || state === 'dm') && inR(x, y, PB)) { paused = true; return; }
   if (state === 'gameover') { if (inR(x, y, BTN_CONT)) doContinue(); else if (inR(x, y, BTN_QUIT)) restartGame(); return; }
   mouse.down = true; onPress('Click');
 });
@@ -44,20 +44,23 @@ addEventListener('mouseup', () => mouse.down = false);
 
 function onPress(code) {
   if (paused) { if (code === 'KeyP' || code === 'Escape' || code === 'Enter') paused = false; return; }
-  if ((state === 'play' || state === 'fly') && (code === 'KeyP' || code === 'Escape')) { paused = true; return; }
+  if ((state === 'play' || state === 'fly' || state === 'dm') && (code === 'KeyP' || code === 'Escape')) { paused = true; return; }
   if (state === 'gameover') { if (code === 'Enter' || code === 'Space') doContinue(); else if (code === 'Escape' || code === 'KeyN') restartGame(); return; }
   if (code === 'KeyG') atoms += 10;   // testing: more atoms
   const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
   if (m && +m[1] >= 1 && +m[1] <= LEVELS.length) { startLevel(+m[1] - 1); return; }   // testing: jump to a world
+  if (m && +m[1] === 9) { story.total = Math.max(story.total, 30); startDM(false); return; }   // testing: dark matter
+  if (state === 'dm' && code === 'KeyB' && !dm.boss) startBoss();   // testing: skip to the guardian
   if (state === 'play') {
     if (code === 'KeyL') { // testing: teleport to the wormhole with everything collected
       items.forEach(i => i.got = true); collected = L.need; hero.x = L.wh.x - 130; hero.y = L.wh.y; hero.vy = 0;
     }
     if (code === 'KeyK') enterWormhole(); // testing: skip straight to the rocket flight
   }
-  if (code === 'Enter' || code === 'Click' || (code === 'Space' && state !== 'play' && state !== 'fly')) {
+  if (code === 'Enter' || code === 'Click' || (code === 'Space' && state !== 'play' && state !== 'fly' && state !== 'dm')) {
     if (state === 'title') showFact(0);
     else if (state === 'fact') startLevel(factIdx);
+    else if (state === 'dmintro') startDM(false);
     else if (state === 'end' || state === 'win') state = 'title';
   }
 }
@@ -169,16 +172,6 @@ const LEVELS = [
     cps: [{ x: 760, y: 420 }, { x: 1090, y: 390 }, { x: 1700, y: 350 }, { x: 2760, y: 340 }, { x: 3720, y: 400 }],
     quips: ['Careful, black hole!', 'Spaghettification? No thanks!', 'The pull is strong!', 'Even light can\'t escape!'],
     facts: ['Sagittarius A* is the giant black hole at the center of our Milky Way galaxy.', 'It is about 4 million times heavier than our Sun!', 'Nothing, not even light, can escape a black hole once it gets too close. It will pull you left and right!'] },
-  { name: 'Edge of the Universe', bg: 'edge', emoji: '🌌', gravityText: 'changes!', g: 1800, jump: 780, width: 5400, need: 7, itemE: '🗝️', itemName: 'final keys', hazard: 'dust bolt rocks', windStart: 12,
-    zones: [{ x0: 0, x1: 1700, g: 900, j: 700, name: 'LOW GRAVITY', col: '#7df9ff' }, { x0: 1700, x1: 3300, g: 1800, j: 780, name: 'NORMAL GRAVITY', col: '#fff' }, { x0: 3300, x1: 99999, g: 2800, j: 900, name: 'HEAVY GRAVITY', col: '#ff9a6b' }],
-    sky: ['#0b0220', '#3a1070'], pc: ['#4a3a7a', '#b9a8ff'], start: { x: 80, y: 450 }, wh: { x: 5000, y: 450 },
-    plats: [G(0, 450, 600), F(900, 380, 180), F(1360, 330, 160), F(1740, 400, 200), F(2120, 400, 160), M(2460, 380, 130, 0, 80, 1.2), F(2760, 350, 160), F(3090, 400, 160),
-      G(3380, 450, 260), G(3770, 450, 240), F(3820, 340, 110), G(4140, 450, 240), G(4510, 450, 890)],
-    items: [[990, 340], [1440, 290], [1840, 360], [2200, 360], [2840, 310], [3870, 300], [4240, 410]],
-    enemies: [{ x: 350, y: 450, r: 150, e: '👾' }, { x: 3510, y: 450, r: 80, e: '👾' }, { x: 4800, y: 450, r: 150, e: '👾' }, { x: 1200, y: 230, r: 150, e: '🛸', fly: 1 }, { x: 2650, y: 240, r: 140, e: '🛸', fly: 1 }],
-    cps: [{ x: 950, y: 380 }, { x: 1800, y: 400 }, { x: 2170, y: 400 }, { x: 2800, y: 350 }, { x: 3450, y: 450 }, { x: 4600, y: 450 }],
-    quips: ['Almost there!', 'The edge of everything!', 'Gravity, make up your mind!', 'I can see forever!'],
-    facts: ['The observable universe is about 93 billion light-years wide!', 'It holds trillions of galaxies, each with billions of stars.', 'Nobody knows if the universe has an edge. It might go on forever! The gravity here keeps changing, so be ready!'] },
 ];
 // Low-flying enemies sweep across at head height: crouch (Down/S) or jump to dodge. [x, y (= platform top - 80), range, speed]
 const LOWS = {
@@ -187,7 +180,6 @@ const LOWS = {
   'UY Scuti': { e: '☄️', list: [[920, 340, 70, 1.2], [1740, 350, 70, 1.2], [2540, 250, 70, 1.25], [3360, 270, 70, 1.25], [4300, 350, 150, 1.3]] },
   'Stephenson 2-18': { e: '☄️', list: [[1460, 260, 50, 1.25], [2495, 280, 40, 1.3], [3170, 320, 50, 1.3], [3885, 340, 60, 1.3], [4300, 350, 140, 1.35]] },
   'Sagittarius A*': { e: '🛸', list: [[2775, 260, 40, 1.2], [3105, 310, 40, 1.2], [4300, 350, 150, 1.25]] },
-  'Edge of the Universe': { e: '🛸', list: [[1840, 320, 60, 1.35], [2200, 320, 50, 1.4], [3170, 320, 50, 1.4], [4260, 370, 90, 1.45], [4650, 370, 100, 1.5]] },
 };
 for (const [n, d] of Object.entries(LOWS)) {
   const lv = LEVELS.find(l => l.name === n);
@@ -234,7 +226,7 @@ if (FLYING_JUPITER) {
     quips: ['Whoa, I am flying!', 'Cloud mountains!', 'Is that the Great Red Spot?', 'Hold on tight!'],
     facts: jup.facts.slice(0, 2).concat(['Jupiter has no ground, only clouds. Ayaan has to FLY through its giant storm, the Great Red Spot!']) });
 }
-const PLANETS = ['Mars', 'Venus', 'Saturn', 'Jupiter', 'The Sun', 'UY Scuti', 'Stephenson 2-18', 'Sagittarius A*', 'Edge of the Universe'];
+const PLANETS = ['Mars', 'Venus', 'Saturn', 'Jupiter', 'The Sun', 'UY Scuti', 'Stephenson 2-18', 'Sagittarius A*', 'Dark Matter'];
 
 // ---------- state ----------
 const START_ATOMS = 15, CONTINUE_COST = 5, CONTINUE_SECS = 10;
@@ -305,11 +297,11 @@ function doContinue() {
   if (!go) return;
   if (atoms < CONTINUE_COST) { go.msg = 1.2; sfx.ouch(); return; }
   atoms -= CONTINUE_COST; sfx.flag();
-  if (go.kind === 'world') { state = 'play'; respawn(); } else { state = 'fly'; restartFlight(); }
+  if (go.kind === 'world') { state = 'play'; respawn(); } else if (go.kind === 'dm') { state = 'dm'; restartDM(); } else { state = 'fly'; restartFlight(); }
   go = null;
 }
 function restartFlight() { const f = fly; f.dead = false; f.hp = 3; f.p = f.ck * f.dur; f.objs = []; f.bul = []; f.inv = 2; f.x = 140; f.y = H / 2; f.spawn = 1.5; f.say = 'Okay, one more try!'; f.sayT = 2; }
-function restartGame() { go = null; atoms = START_ATOMS; deaths = 0; paused = false; if (GAMEOVER_RESTART === 'level') { startLevel(lvl); } else showFact(0); }
+function restartGame() { go = null; atoms = START_ATOMS; story = { total: 0, per: {} }; dm = null; deaths = 0; paused = false; if (GAMEOVER_RESTART === 'level') { startLevel(lvl); } else showFact(0); }
 function enterWormhole() { if (state !== 'play') return; state = 'warp'; warp = 0; sfx.warp(); }
 
 function updatePlay(dt) {
@@ -400,7 +392,7 @@ function updatePlay(dt) {
   }
   pickups = pickups.filter(a => !a.got);
   for (const it of items) if (!it.got && !h.dead && Math.hypot(it.x - h.x, it.y - (h.y - 35)) < 36) {
-    it.got = true; collected++; sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']);
+    it.got = true; collected++; addStory(); sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']);
     floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) { say('Wormhole unlocked!', 2.2); }
   }
   if (!h.dead && Math.abs(h.x - L.wh.x) < 55 && Math.abs(h.y - L.wh.y) < 100) {
@@ -481,7 +473,7 @@ function updateFlight(dt) {   // Jupiter: Ayaan flies. Hold Space to rise, let g
   camX += (clamp(h.x - W * .28, 0, L.width - W) - camX) * Math.min(1, dt * 8);
   for (const c of cps) if (!c.on && h.x > c.x && !h.dead) { c.on = true; cp = { x: c.x, y: c.y }; floatText(c.x, 120, 'Checkpoint!', '#7CFC00'); sfx.flag(); if (c.x === L.eye0) floatText(c.x + 200, 190, 'The calm eye of the storm. Collect the sparks!', '#fff'); }
   for (const it of items) if (!it.got && !h.dead && Math.hypot(it.x - h.x, it.y - h.y) < 40) {
-    it.got = true; collected++; sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']); floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) say('Wormhole unlocked!', 2.2);
+    it.got = true; collected++; addStory(); sfx.coin(); burst(it.x, it.y, 8, ['#fff', '#ffd93d']); floatText(it.x, it.y - 30, collected + '/' + L.need, '#ffd93d'); if (collected === L.need) say('Wormhole unlocked!', 2.2);
   }
   for (const a of pickups) {   // atoms zoom toward Ayaan
     a.age += dt; const dx = h.x - a.x, dy = h.y - a.y, d = Math.hypot(dx, dy) || 1;
@@ -510,7 +502,7 @@ function updateFlight(dt) {   // Jupiter: Ayaan flies. Hold Space to rise, let g
     items.forEach(i => { if (i.x >= cp.x) i.got = false; }); collected = items.filter(i => i.got).length; strikes = [];
   } }
 }
-function updateWarp(dt) { warp += dt; if (warp > 1.4) { if (lvl === LEVELS.length - 1) { state = 'win'; sfx.win(); genBG(); parts = []; } else startFly(lvl); } }
+function updateWarp(dt) { warp += dt; if (warp > 1.4) { if (lvl === LEVELS.length - 1) startDMIntro(); else startFly(lvl); } }
 
 // ---------- rocket flight ----------
 function startFly(i) {
@@ -681,6 +673,92 @@ function drawAtom(x, y, r = 16, ph = 0) {
   circ(0, 0, r * .5 * pulse, '#ffd0d8'); circ(-r * .12, -r * .1, r * .22, '#ff5d7a'); circ(r * .14, r * .1, r * .2, '#4d96ff'); circ(r * .02, -r * .18, r * .15, '#ff5d7a');
   ctx.restore();
 }
+// ---------- monsters: hand-drawn, one look per creature type ----------
+function mEye(x, y, r, look = 0, angry = 0, col = '#fff', pup = '#111') {
+  circ(x, y, r, col); circ(x + look * r * .35, y + r * .08, r * .52, pup); circ(x + look * r * .35 - r * .15, y - r * .12, r * .16, '#fff');
+}
+function mBrow(x, y, r, dir) { ctx.strokeStyle = '#111'; ctx.lineWidth = Math.max(2.5, r * .4); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - r * 1.1, y - r * 1.2 - dir * r * .55); ctx.lineTo(x + r * 1.1, y - r * 1.2 + dir * r * .55); ctx.stroke(); }
+function mTeeth(x, y, w, n, h = 6, col = '#fff') { ctx.fillStyle = col; const s = w / n; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(x - w / 2 + i * s, y); ctx.lineTo(x - w / 2 + i * s + s / 2, y + h * (i % 2 ? .7 : 1)); ctx.lineTo(x - w / 2 + (i + 1) * s, y); ctx.fill(); } }
+function mGlow(r, c) { const g = ctx.createRadialGradient(0, 0, r * .3, 0, 0, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); }
+function mBlob(rx, ry, c1, c2, wob) {
+  const g = ctx.createLinearGradient(0, -ry, 0, ry); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g;
+  ctx.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.2832, r = 1 + Math.sin(a * 5 + wob) * .05 + (Math.sin(a) > .5 ? Math.sin(a * 7 + wob * 2) * .06 : 0); ctx.lineTo(Math.cos(a) * rx * r, Math.sin(a) * ry * r); } ctx.closePath(); ctx.fill();
+}
+const MON = {
+  '👽'(w) {   // Mars alien: big green head, huge shiny eyes, wobbly antenna
+    mGlow(46, 'rgba(120,255,120,.25)'); ctx.strokeStyle = '#3c9d3c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(Math.sin(w * 2) * 8, -38, Math.sin(w * 2) * 12, -42); ctx.stroke(); circ(Math.sin(w * 2) * 12, -43, 5, '#ffe14a');
+    mBlob(26, 30, '#8cf06a', '#3ca83c', w); ctx.fillStyle = '#10301a';
+    for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 11, -3); ctx.rotate(s * .45); ctx.beginPath(); ctx.ellipse(0, 0, 8, 12, 0, 0, 7); ctx.fill(); circ(-s * 2, -4, 3, '#fff'); ctx.restore(); }
+    ctx.fillStyle = '#1c5a22'; ctx.beginPath(); ctx.ellipse(0, 18, 7, 3 + Math.abs(Math.sin(w * 3)) * 2, 0, 0, 7); ctx.fill();
+  },
+  '🛰️'(w) {   // satellite drone
+    ctx.fillStyle = '#2a4a8a'; for (const s of [-1, 1]) { ctx.fillRect(s * 20 - (s < 0 ? 22 : 0), -9, 22, 18); ctx.strokeStyle = '#7aa8ff'; ctx.lineWidth = 1; for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(s * 20 - (s < 0 ? 22 : 0) + i * 7, -9); ctx.lineTo(s * 20 - (s < 0 ? 22 : 0) + i * 7, 9); ctx.stroke(); } }
+    rr(-15, -15, 30, 30, 8); ctx.fillStyle = '#c4cbd8'; ctx.fill(); ctx.strokeStyle = '#7a8296'; ctx.lineWidth = 3; ctx.stroke();
+    circ(0, 0, 9, '#222'); circ(0, 0, 6, Math.sin(w * 5) > 0 ? '#ff3030' : '#a00'); circ(-2, -2, 2, '#fff'); ctx.strokeStyle = '#7a8296'; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -26); ctx.stroke(); circ(0, -27, 3, '#ff3030');
+  },
+  '👾'(w) {   // slime monster
+    mGlow(48, 'rgba(180,80,255,.28)'); const sq = Math.sin(w * 3) * 2; ctx.save(); ctx.translate(0, 2);
+    mBlob(27, 24 + sq, '#c06bff', '#6a1fb8', w); ctx.restore();
+    mEye(-10, -6, 8, Math.sin(w) * .5); mEye(9, -3, 6, Math.sin(w) * .5); mBrow(-10, -6, 8, 1); mBrow(9, -3, 6, 1);
+    ctx.fillStyle = '#2a0840'; ctx.beginPath(); ctx.ellipse(0, 12, 14, 7, 0, 0, 7); ctx.fill(); mTeeth(0, 6, 22, 6, 7);
+    ctx.fillStyle = '#c06bff'; const dp = (w * 40) % 14; ctx.beginPath(); ctx.ellipse(-16, 22 + dp * .6, 3, 4, 0, 0, 7); ctx.fill();
+  },
+  '🦠'(w) {   // germ with spikes and a tongue
+    ctx.fillStyle = '#5fb82e'; for (let i = 0; i < 12; i++) { const a = i * .5236 + w * .4; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(18, -4); ctx.lineTo(32, 0); ctx.lineTo(18, 4); ctx.fill(); ctx.restore(); }
+    mBlob(22, 22, '#9bf04a', '#3f8f1c', w); circ(-12, 8, 3, 'rgba(0,80,0,.4)'); circ(12, 11, 4, 'rgba(0,80,0,.4)');
+    mEye(-8, -4, 7, 0); mEye(8, -4, 7, 0); mBrow(-8, -4, 7, 1); mBrow(8, -4, 7, 1);
+    ctx.fillStyle = '#2a0808'; ctx.beginPath(); ctx.arc(0, 8, 8, 0, 3.14); ctx.fill(); ctx.fillStyle = '#ff5a8a'; ctx.beginPath(); ctx.ellipse(0, 12 + Math.sin(w * 6) * 2, 4, 5, 0, 0, 7); ctx.fill();
+  },
+  '🛸'(w) {   // alien flying saucer with a little pilot
+    mGlow(50, 'rgba(120,220,255,.25)'); circ(0, -8, 15, 'rgba(160,230,255,.65)'); circ(0, -4, 7, '#8cf06a'); circ(-2.5, -5, 1.8, '#111'); circ(2.5, -5, 1.8, '#111');
+    const g = ctx.createLinearGradient(0, 0, 0, 16); g.addColorStop(0, '#e1e6f0'); g.addColorStop(1, '#7a8296'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 6, 34, 11, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#4a5166'; ctx.lineWidth = 2; ctx.stroke();
+    for (let i = -2; i <= 2; i++) circ(i * 12, 8, 3, Math.floor(w * 4 + i) % 2 ? '#ffe14a' : '#ff5a5a');
+  },
+  '🤖'(w) {   // icy robot
+    ctx.strokeStyle = '#8aa0b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(0, -35); ctx.stroke(); circ(0, -37, 4, Math.sin(w * 6) > 0 ? '#ff5050' : '#702020');
+    rr(-22, -26, 44, 40, 10); const g = ctx.createLinearGradient(0, -26, 0, 14); g.addColorStop(0, '#dff3ff'); g.addColorStop(1, '#7ab2d8'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#4a7a9a'; ctx.lineWidth = 3; ctx.stroke();
+    rr(-17, -17, 34, 14, 6); ctx.fillStyle = '#10202e'; ctx.fill(); circ(-8, -10, 4, '#ff4040'); circ(8, -10, 4, '#ff4040'); ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-14, -17); ctx.lineTo(-3, -13); ctx.moveTo(14, -17); ctx.lineTo(3, -13); ctx.stroke();
+    ctx.fillStyle = '#10202e'; ctx.fillRect(-12, 3, 24, 7); ctx.strokeStyle = '#7ab2d8'; ctx.lineWidth = 1; for (let i = -9; i <= 9; i += 6) { ctx.beginPath(); ctx.moveTo(i, 3); ctx.lineTo(i, 10); ctx.stroke(); } circ(-18, 4, 2, '#4a7a9a'); circ(18, 4, 2, '#4a7a9a');
+  },
+  '🌪️'(w) {   // tornado
+    for (let i = 0; i < 6; i++) { const y = -26 + i * 9, rw = 28 - i * 4, sx = Math.sin(w * 3 + i) * 3; ctx.fillStyle = i % 2 ? '#a9b2c4' : '#c8d0de'; ctx.beginPath(); ctx.ellipse(sx, y, rw, 6, 0, 0, 7); ctx.fill(); }
+    mEye(-8, -22, 6, 0); mEye(8, -22, 6, 0); mBrow(-8, -22, 6, 1); mBrow(8, -22, 6, 1); ctx.fillStyle = '#334'; ctx.beginPath(); ctx.ellipse(0, -11, 5, 3, 0, 0, 7); ctx.fill();
+    for (let i = 0; i < 4; i++) { const a = w * 4 + i * 1.6; circ(Math.cos(a) * 30, -10 + Math.sin(a * 1.3) * 14, 2.5, '#8a7a64'); }
+  },
+  '⛈️'(w) {   // angry storm cloud with lightning
+    const f = Math.sin(w * 7) > .55; ctx.fillStyle = '#4b4f68'; for (const [x, y, r] of [[-20, 4, 15], [-6, -8, 19], [12, -4, 17], [24, 6, 13], [0, 8, 18]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#6b708c'; for (const [x, y, r] of [[-8, -12, 9], [12, -8, 8]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+    mEye(-8, 0, 6, 0); mEye(8, 0, 6, 0); mBrow(-8, 0, 6, 1); mBrow(8, 0, 6, 1); mTeeth(0, 10, 16, 4, 6);
+    ctx.fillStyle = f ? '#fffbe0' : '#ffd93d'; ctx.beginPath(); ctx.moveTo(-3, 18); ctx.lineTo(8, 18); ctx.lineTo(1, 28); ctx.lineTo(9, 28); ctx.lineTo(-6, 42); ctx.lineTo(-1, 31); ctx.lineTo(-8, 31); ctx.closePath(); ctx.fill();
+    if (f) { ctx.fillStyle = 'rgba(255,255,200,.25)'; ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill(); }
+  },
+  '🔥'(w) {   // fire sprite
+    mGlow(50, 'rgba(255,140,30,.35)'); const fl = (k) => Math.sin(w * 8 + k) * 3;
+    ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.moveTo(0, -36 + fl(0)); ctx.quadraticCurveTo(16, -16, 22, 4); ctx.quadraticCurveTo(24, 24, 0, 26); ctx.quadraticCurveTo(-24, 24, -22, 4); ctx.quadraticCurveTo(-16, -16, 0, -36 + fl(0)); ctx.fill();
+    ctx.fillStyle = '#ffb21a'; ctx.beginPath(); ctx.moveTo(0, -20 + fl(1)); ctx.quadraticCurveTo(12, -4, 14, 8); ctx.quadraticCurveTo(14, 22, 0, 22); ctx.quadraticCurveTo(-14, 22, -14, 8); ctx.quadraticCurveTo(-12, -4, 0, -20 + fl(1)); ctx.fill();
+    mEye(-7, 2, 5, 0); mEye(7, 2, 5, 0); mBrow(-7, 2, 5, 1); mBrow(7, 2, 5, 1); ctx.fillStyle = '#7a1a00'; ctx.beginPath(); ctx.arc(0, 11, 6, 0, 3.14); ctx.fill();
+  },
+  '🌞'(w) {   // angry sun
+    mGlow(60, 'rgba(255,200,40,.4)'); ctx.save(); ctx.rotate(w * .8); ctx.fillStyle = '#ff9a1a'; for (let i = 0; i < 12; i++) { ctx.rotate(.5236); ctx.beginPath(); ctx.moveTo(-5, -26); ctx.lineTo(0, -40 - Math.sin(w * 6 + i) * 3); ctx.lineTo(5, -26); ctx.fill(); } ctx.restore();
+    const g = ctx.createRadialGradient(-6, -8, 4, 0, 0, 28); g.addColorStop(0, '#fff6a0'); g.addColorStop(1, '#ffae1a'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fill();
+    mEye(-9, -3, 6, 0); mEye(9, -3, 6, 0); mBrow(-9, -3, 6, 1); mBrow(9, -3, 6, 1); mTeeth(0, 9, 18, 5, 6, '#fff'); ctx.strokeStyle = '#a03000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-9, 9); ctx.lineTo(9, 9); ctx.stroke(); circ(-17, 6, 4, 'rgba(255,80,40,.5)'); circ(17, 6, 4, 'rgba(255,80,40,.5)');
+  },
+  '☄️'(w) {   // comet creature with a flaming tail
+    const g = ctx.createLinearGradient(40, -30, -4, 0); g.addColorStop(0, 'rgba(255,120,30,0)'); g.addColorStop(1, 'rgba(255,200,60,.95)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-2, -16); ctx.quadraticCurveTo(24 + Math.sin(w * 7) * 4, -24, 48, -34); ctx.quadraticCurveTo(26, -4, 48, 14); ctx.quadraticCurveTo(24, 20, -2, 18); ctx.fill();
+    mBlob(21, 20, '#b8a48a', '#5a4a3a', w); circ(-8, 10, 4, 'rgba(0,0,0,.25)'); circ(8, 12, 3, 'rgba(0,0,0,.25)'); mEye(-7, -3, 6, -.5); mEye(7, -3, 6, -.5); mBrow(-7, -3, 6, 1); mBrow(7, -3, 6, 1); ctx.fillStyle = '#2a1408'; ctx.beginPath(); ctx.ellipse(0, 9, 8, 4, 0, 0, 7); ctx.fill(); mTeeth(0, 6, 12, 4, 4);
+  },
+  '👹'(w) {   // red ogre with horns and tusks
+    ctx.fillStyle = '#f2e6c0'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -20); ctx.quadraticCurveTo(s * 26, -32, s * 22, -44); ctx.quadraticCurveTo(s * 14, -30, s * 6, -22); ctx.fill(); }
+    mBlob(26, 26, '#ff6a5a', '#a01818', w * .5); mEye(-10, -4, 7, 0); mEye(10, -4, 7, 0); circ(-10, -4, 3.5, '#ffd93d'); circ(10, -4, 3.5, '#ffd93d'); circ(-10, -4, 1.6, '#111'); circ(10, -4, 1.6, '#111'); mBrow(-10, -4, 7, 1.4); mBrow(10, -4, 7, 1.4);
+    ctx.fillStyle = '#2a0808'; ctx.beginPath(); ctx.ellipse(0, 12, 12, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 8, 8); ctx.lineTo(s * 11, -2 + Math.sin(w * 4) * 0); ctx.lineTo(s * 4, 8); ctx.fill(); }
+  },
+};
+function drawMonster(kind, x, y, size = 56, rot = 0, ph = 0, dead = false) {
+  const f = MON[kind]; if (!f) { emoji(kind, x, y, size, rot); return; }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); const k = size / 56; ctx.scale(k * (dead ? 1 : 1 + Math.sin(t * 9 + ph) * .04), k * (dead ? 1 : 1 - Math.sin(t * 9 + ph) * .04));
+  if (dead) { ctx.globalAlpha = .9; }
+  f(t + ph); ctx.restore();
+}
 function drawEater(e) {
   const wob = Math.sin(t * 6 + e.ph) * .08;
   ctx.save(); ctx.translate(e.cx, e.cy); if (e.dead) ctx.rotate(e.rot); ctx.scale(1 + wob, 1 - wob);
@@ -819,7 +897,7 @@ function drawFlightWorld() {
   for (let i = 0; i < 7; i++) { ctx.save(); ctx.translate(wx, 270); ctx.rotate(Math.sin(t + i) * .05); ctx.strokeStyle = open ? ['#7df9ff', '#b57bff', '#fff'][i % 3] : '#555a66'; ctx.lineWidth = 6; ctx.globalAlpha = .9 - i * .09; ctx.beginPath(); ctx.ellipse(0, 0, 46 - i * 5 + Math.sin(t * 3 + i) * 4, 250 - i * 28, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   if (!open) txt('🔒 needs ' + L.need + ' sparks', wx, 270, 24);
   for (const it of items) if (!it.got) emoji(L.itemE, it.x, it.y + Math.sin(t * 3 + it.ph) * 6, 40, Math.sin(t * 2 + it.ph) * .2);
-  for (const e of enemies) emoji('⛈️', e.cx, e.cy, 62, e.dead ? e.rot : Math.sin(t * 5 + e.ph) * .08);
+  for (const e of enemies) drawMonster('⛈️', e.cx, e.cy, 70, e.dead ? e.rot : 0, e.ph, e.dead);
   for (const a of pickups) drawAtom(a.x, a.y, 13, a.ph);
   for (const k of strikes) {
     if (k.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 30); ctx.strokeStyle = '#fff6a0'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(k.x, 0); ctx.lineTo(k.x, H); ctx.stroke(); ctx.setLineDash([]); emoji('⚡', k.x, 36, 38); ctx.globalAlpha = 1; }
@@ -872,7 +950,7 @@ function drawWorld() {
   for (const e of enemies) {
     const cy = e.fly ? e.cy : e.cy - 28;
     if (!e.dead && !e.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(e.cx, e.cy + 2, 22, 6, 0, 0, 7); ctx.fill(); }
-    if (e.eater) drawEater(e); else { const wob = Math.sin(t * 9 + e.ph) * .07; emoji(e.e, e.cx, cy, 56, e.dead ? e.rot : wob, 1 + wob, 1 - wob); }
+    if (e.eater) drawEater(e); else drawMonster(e.e, e.cx, cy, e.big || 62, e.dead ? e.rot : 0, e.ph, e.dead);
   }
   for (const r of rocks) { if (r.warn > 0) { ctx.globalAlpha = .5 + .5 * Math.sin(t * 20); txt('!', r.x, 40, 40, '#ff4d4d'); ctx.globalAlpha = 1; } else { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); circ(0, 0, r.r, '#8a7a64'); circ(-8, -6, 7, '#6e604d'); circ(9, 7, 5, '#6e604d'); ctx.restore(); } }
   for (const sh of showers) {
@@ -925,7 +1003,7 @@ function drawWorld() {
   drawHUD(); ctx.restore();
 }
 function drawHUD() {
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(10, 10, 250, 74, 14); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(10, 10, 250, 96, 14); ctx.fill(); txt('🌌 Story collected: ' + story.total, 24, 92, 14, '#ffd0a0', 'left');
   for (let i = 0; i < 3; i++) emoji(i < hero.hp ? '❤️' : '🖤', 36 + i * 38, 34, 30);
   txt(L.emoji + ' ' + L.name + ' · gravity ' + L.gravityText, 24, 66, 16, '#fff', 'left');
   ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(W - 230, 10, 220, 50, 14); ctx.fill();
@@ -1010,16 +1088,219 @@ function drawEnd() {
 }
 function drawWin() {
   drawSpaceBG(); planetBody('Edge of the Universe', 150, 270, 90);
-  drawCard('YOU FOUND THE EDGE!', ['Ayaan flew from Mars all the way to the edge of the universe!', 'Nobody knows what is out there, so maybe the next adventure is yours!', 'Times Ayaan fell over dramatically: ' + deaths], 'Press ENTER for the title screen');
+  drawCard('YOU FOUND THE EDGE!', ['Ayaan crossed the dark matter, beat the Void Guardian and reached the edge of the universe!', 'Nobody knows what is out there, so maybe the next adventure is yours!', 'Times Ayaan fell over dramatically: ' + deaths], 'Press ENTER for the title screen');
   for (const p of parts) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size / 2); }
 }
 function drawTitle() {
   drawSpaceBG(); planetBody('Saturn', 780, 330, 80); planetBody('Mars', 120, 420, 40);
   ctx.save(); ctx.translate(W / 2, 110); ctx.rotate(Math.sin(t * 2) * .03); txt('AYAAN', 0, -22, 90, '#ffd93d'); txt('EDGE OF THE UNIVERSE', 0, 50, 48, '#7df9ff'); ctx.restore();
   drawRocket(W / 2 + Math.sin(t * 1.5) * 40, 300 + Math.cos(t * 2) * 15, 2);
-  txt('Mars · Venus · Saturn · Jupiter · Sun · UY Scuti · Stephenson 2-18 · Black Hole', W / 2, 395, 18, '#fff');
+  txt('Mars · Venus · Saturn · Jupiter · Sun · UY Scuti · Stephenson 2-18 · Black Hole · Dark Matter', W / 2, 395, 18, '#fff');
   txt('Press ENTER or click to start!', W / 2, 450 + Math.sin(t * 5) * 5, 34, '#fff');
   txt('Testing: keys 1-9 = jump to a world. In a world: L = go to wormhole, K = skip to the rocket flight, G = +10 atoms. Pause: P or Esc', W / 2, 515, 14, '#9fb3c8');
+}
+
+// ============ DARK MATTER: the final world ============
+// Ayaan's collection from every world becomes ENERGY. Fly through the dark matter (arrows), shoot (X / Space),
+// shield (Z / Shift, costs energy, reflects shots). Dodge quasar lights, shoot monsters when they appear, then beat the Void Guardian.
+const DM_LEN = 70;
+let story = { total: 0, per: {} }, dm = null;
+function addStory() { story.total++; story.per[L.name] = (story.per[L.name] || 0) + 1; }
+function startDMIntro() { state = 'dmintro'; genBG(); parts = []; texts = []; sfx.win(); }
+function startDM(boss) {
+  state = 'dm'; parts = []; texts = []; genBG();
+  dm = { p: 0, x: 140, y: H / 2, hp: 3, inv: 1.5, e: Math.min(100, 45 + story.total), shield: false, cd: 0, bul: [], orbs: [], picks: [], mons: [], quas: [], tents: [],
+    monT: 4, quaT: 7, pickT: 1, atomT: 2, boss: null, dead: false, dtm: 0, ex: 0, ey: 0, evx: 0, evy: 0, rot: 0, say: 'The dark matter opens...', sayT: 3, starve: 0, ck: 0, won: 0, sparkT: 0 };
+  if (boss) startBoss();
+}
+function startBoss() {
+  const d = dm; d.ck = 1; d.boss = { hp: 100, max: 100, ph: 1, t: 0, open: 0, closedT: 3, aim: 2.5, ring: 6, slam: 4, qua: 9, mon: 12, spiral: 0, spiralCd: 10, flash: 0, intro: 2.2, hpStage: 1 };
+  d.mons = []; d.quas = []; d.orbs = []; d.picks = []; d.p = DM_LEN; floatText(W / 2, 150, 'THE VOID GUARDIAN!', '#ff6bd6'); sfx.boom(); shake = 20; d.say = 'It is bigger than the whole universe!'; d.sayT = 3;
+}
+function restartDM() {
+  const d = dm; d.dead = false; d.hp = 3; d.inv = 2.5; d.x = 140; d.y = H / 2; d.e = Math.max(d.e, 60); d.orbs = []; d.quas = []; d.mons = []; d.tents = []; d.bul = []; d.picks = []; d.starve = 0; d.say = 'One more try!'; d.sayT = 2;
+  if (d.ck === 1) { startBoss(); } else { d.p = 0; }
+}
+function hurtDM(amt = 1) {
+  const d = dm; if (d.inv > 0 || d.dead || d.won) return;
+  d.hp -= amt; d.inv = 1.4; shake = 12; sfx.ouch(); burst(d.x, d.y, 12, ['#ff4d4d', '#ffd93d']);
+  if (d.hp <= 0) { d.dead = true; d.dtm = 0; deaths++; d.ex = d.x; d.ey = d.y; d.evx = 300; d.evy = -700; sfx.fall(); sfx.boom(); burst(d.x, d.y, 40, ['#fff', '#ffd93d', '#ff9f1c', '#ff4d4d']); d.say = pick(['NOOOOOO!', 'MY ROCKET!!', 'WAAAAAAH!']); d.sayT = 2.4; }
+  else { d.say = pick(['Ouch!', 'Too bright!', 'Rude!']); d.sayT = 1; }
+}
+function quasar(sx, sy, tx, ty, warn, dur, sweep) { dm.quas.push({ sx, sy, ang: Math.atan2(ty - sy, tx - sx), warn, on: 0, dur, sw: sweep }); sfx.warn(); }
+function quasarAngle(q) { return q.ang + q.sw * (q.on / q.dur - .5); }
+function orb(x, y, ang, sp, r = 9) { dm.orbs.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r, ref: false }); }
+function updateDM(dt) {
+  const d = dm; d.sayT -= dt; d.inv -= dt; const b = d.boss;
+  if (d.dead) { d.dtm += dt; d.evy += 1200 * dt; d.ex += d.evx * dt; d.ey += d.evy * dt; d.rot += dt * 12; if (d.dtm > 2.6) gameOver('dm'); return; }
+  if (d.won) {   // the guardian falls
+    d.won += dt; if (Math.random() < dt * 14) { burst(rnd(W - 500, W), rnd(40, H - 40), 16, ['#fff', '#ff6bd6', '#ffd93d', '#7df9ff']); sfx.boom(); shake = 14; }
+    if (d.won > 4.5) { state = 'win'; sfx.win(); genBG(); parts = []; } return;
+  }
+  if (!b) { d.p += dt; if (d.p >= DM_LEN) startBoss(); }
+  // ---- ship ----
+  const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  const sp = d.e > 0 ? 340 : 170; d.x = clamp(d.x + mx * sp * dt, 60, 520); d.y = clamp(d.y + my * sp * dt, 50, H - 50);
+  if (b && b.ph === 3) { d.x = clamp(d.x + 60 * dt, 60, 520); }   // the guardian's pull
+  d.shield = !!(keys.KeyZ || keys.ShiftLeft || keys.ShiftRight || keys.KeyC) && d.e > 0;
+  d.e = clamp(d.e - (1.3 + (d.shield ? 7 : 0)) * dt, 0, 100);
+  if (d.e <= 0) { d.starve += dt; if (d.starve > 3) { d.starve = 0; floatText(d.x, d.y - 50, 'OUT OF ENERGY!', '#ff6b6b'); hurtDM(); } } else d.starve = 0;
+  d.cd -= dt; if ((keys.KeyX || keys.Space || mouse.down) && d.cd <= 0) { d.cd = .2; d.bul.push({ x: d.x + 50, y: d.y }); sfx.pew(); }
+  for (const bl of d.bul) bl.x += 820 * dt; d.bul = d.bul.filter(bl => bl.x < W + 40 && !bl.dead);
+  // ---- pickups ----
+  d.pickT -= dt; if (d.pickT <= 0) { d.pickT = b ? rnd(3, 4.5) : rnd(1.8, 2.8); d.picks.push({ k: 'energy', x: W + 30, y: rnd(60, H - 60), vx: -210, ph: rnd(0, 6) }); }
+  d.atomT -= dt; if (d.atomT <= 0) { d.atomT = rnd(3, 5); d.picks.push({ k: 'atom', x: W + 30, y: rnd(60, H - 60), vx: -220, ph: rnd(0, 6) }); }
+  for (const k of d.picks) {
+    k.x += k.vx * dt; if (Math.hypot(k.x - d.x, k.y - d.y) < 40) {
+      k.dead = true; sfx.atom();
+      if (k.k === 'energy') { d.e = Math.min(100, d.e + 18); floatText(k.x, k.y - 20, '+18 ENERGY', '#7df9ff'); burst(k.x, k.y, 8, ['#7df9ff', '#fff']); }
+      else if (k.k === 'heart') { d.hp = Math.min(3, d.hp + 1); floatText(k.x, k.y - 20, '+1 HEART', '#ff6b8a'); }
+      else { atoms++; d.e = Math.min(100, d.e + 6); floatText(k.x, k.y - 20, '+1', '#7df9ff'); }
+    }
+  }
+  d.picks = d.picks.filter(k => !k.dead && k.x > -60);
+  // ---- quasar lights (a warning glow first, then the beam sweeps across) ----
+  if (!b) { d.quaT -= dt; if (d.p > 6 && d.quaT <= 0 && d.quas.length < 2) { d.quaT = Math.max(2.6, 7 - d.p / 16) * rnd(.8, 1.2); const side = Math.floor(rnd(0, 3)); let sx, sy; if (side === 0) { sx = rnd(300, 900); sy = -30; } else if (side === 1) { sx = rnd(300, 900); sy = H + 30; } else { sx = W + 30; sy = rnd(60, H - 60); } quasar(sx, sy, d.x + rnd(-60, 120), d.y + rnd(-60, 60), 1.6, 1.5, rnd(-.7, .7)); } }
+  for (const q of d.quas) {
+    if (q.warn > 0) { q.warn -= dt; if (q.warn <= 0) { sfx.boom(); shake = Math.max(shake, 6); } continue; }
+    q.on += dt; const a = quasarAngle(q), ux = Math.cos(a), uy = Math.sin(a), vx = d.x - q.sx, vy = d.y - q.sy, along = vx * ux + vy * uy, perp = Math.abs(vx * uy - vy * ux);
+    if (along > 0 && perp < 34) { if (d.shield) { d.e = Math.max(0, d.e - 12 * dt); if (Math.random() < dt * 20) burst(d.x + 30, d.y, 2, ['#fff', '#7df9ff']); } else hurtDM(); }
+  }
+  d.quas = d.quas.filter(q => q.on < q.dur);
+  // ---- monsters: appear, shoot, vanish, reappear somewhere else ----
+  if (!b) { d.monT -= dt; const mxn = 1 + Math.floor(d.p / 25); if (d.p > 4 && d.monT <= 0 && d.mons.length < mxn) { d.monT = 3.5; d.mons.push({ x: rnd(560, 900), y: rnd(80, 460), st: 'warn', tm: .9, hp: 3, cyc: 0, fired: false, a: 0, ph: rnd(0, 6) }); } }
+  for (const m of d.mons) {
+    m.tm -= dt;
+    if (m.st === 'warn') { m.a = .15 + .12 * Math.sin(t * 30); if (m.tm <= 0) { m.st = 'vis'; m.tm = 1.8; m.fired = false; sfx.warn(); } }
+    else if (m.st === 'vis') {
+      m.a = Math.min(1, m.a + dt * 4);
+      if (!m.fired && m.tm < 1.0) { m.fired = true; const base = Math.atan2(d.y - m.y, d.x - m.x), n = (d.p > 30 || b) && m.cyc >= 1 ? 3 : 1; for (let i = 0; i < n; i++) orb(m.x - 30, m.y, base + (i - (n - 1) / 2) * .28, 300, 10); }
+      if (m.tm <= 0) { m.st = 'fade'; m.tm = .4; }
+    } else if (m.st === 'fade') { m.a = Math.max(0, m.tm / .4); if (m.tm <= 0) { m.cyc++; if (m.cyc >= 4) m.dead = true; else { m.st = 'hide'; m.tm = .6; } } }
+    else if (m.st === 'hide') { m.a = 0; if (m.tm <= 0) { m.x = rnd(560, 900); m.y = rnd(80, 460); m.st = 'warn'; m.tm = .9; } }
+    if (m.st === 'vis' && m.a > .9) for (const bl of d.bul) if (!bl.dead && Math.hypot(bl.x - m.x, bl.y - m.y) < 38) {
+      bl.dead = true; m.hp--; burst(bl.x, bl.y, 4, ['#fff', '#ff6bd6']);
+      if (m.hp <= 0) { m.dead = true; atoms += 2; d.e = Math.min(100, d.e + 10); sfx.boom(); burst(m.x, m.y, 16, ['#fff', '#ff6bd6', '#b57bff']); floatText(m.x, m.y - 40, 'ATOMS! +ENERGY', '#7df9ff'); break; }
+    }
+  }
+  d.mons = d.mons.filter(m => !m.dead);
+  // ---- enemy shots ----
+  for (const o of d.orbs) {
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    if (!o.ref && !o.dead) {
+      const dist = Math.hypot(o.x - d.x, o.y - d.y);
+      if (d.shield && dist < 60) { o.ref = true; o.vx = Math.abs(o.vx) * 1.2 + 260; o.vy *= .3; d.e = Math.max(0, d.e - 3); sfx.boing(); burst(o.x, o.y, 6, ['#7df9ff', '#fff']); }
+      else if (dist < o.r + 20) { o.dead = true; hurtDM(); }
+    } else if (o.ref && !o.dead) {
+      for (const m of d.mons) if (m.st === 'vis' && Math.hypot(o.x - m.x, o.y - m.y) < 40) { m.hp -= 2; o.dead = true; burst(o.x, o.y, 8, ['#7df9ff', '#fff']); if (m.hp <= 0) { m.dead = true; atoms += 2; sfx.boom(); floatText(m.x, m.y - 40, 'REFLECTED!', '#7df9ff'); } }
+      if (b && !o.dead && Math.hypot(o.x - (W - 170), o.y - H / 2 - Math.sin(t * .8) * 14) < 105) { o.dead = true; hitBoss(3, 'REFLECTED! -3'); burst(o.x, o.y, 14, ['#7df9ff', '#fff']); d.e = Math.min(100, d.e + 6); }
+    }
+  }
+  d.orbs = d.orbs.filter(o => !o.dead && o.x > -60 && o.x < W + 80 && o.y > -60 && o.y < H + 60);
+  if (b) updateBoss(dt);
+}
+function hitBoss(n, label) {
+  const b = dm.boss; if (!b || b.hp <= 0) return; b.hp = Math.max(0, b.hp - n); b.flash = .12; shake = Math.max(shake, 5); if (label) floatText(W - 250, H / 2 - 120, label, '#7df9ff');
+  const st = b.hp > 66 ? 1 : b.hp > 33 ? 2 : 3;
+  if (st > b.ph) { b.ph = st; dm.picks.push({ k: 'heart', x: W + 30, y: H / 2, vx: -200, ph: 0 }); floatText(W / 2, 140, st === 2 ? 'PHASE 2: it is getting angry!' : 'PHASE 3: FINAL RAGE!', '#ff6bd6'); sfx.boom(); shake = 22; b.open = 0; b.closedT = 3; dm.orbs = []; }
+  if (b.hp <= 0) { dm.won = .001; dm.orbs = []; dm.quas = []; dm.tents = []; dm.mons = []; floatText(W / 2, 150, 'YOU BEAT THE VOID GUARDIAN!', '#ffd93d'); sfx.win(); }
+}
+function updateBoss(dt) {
+  const d = dm, b = d.boss, ph = b.ph; b.t += dt; b.flash = Math.max(0, b.flash - dt);
+  if (b.intro > 0) { b.intro -= dt; return; }
+  const cx = W - 170, cy = H / 2 + Math.sin(t * .8) * 14;
+  // the core opens for a short time: that is when bullets hurt it
+  if (b.open > 0) { b.open -= dt; if (b.open <= 0) { b.closedT = [0, 5.5, 4.5, 3.8][ph]; } } else { b.closedT -= dt; if (b.closedT <= 0) { b.open = [0, 3.2, 2.8, 2.4][ph]; floatText(cx - 60, cy - 130, 'CORE OPEN! SHOOT!', '#ffd93d'); sfx.flag(); } }
+  for (const bl of d.bul) if (!bl.dead && Math.hypot(bl.x - cx, bl.y - cy) < 100) { bl.dead = true; if (b.open > 0) hitBoss(1); else { burst(bl.x, bl.y, 3, ['#9aa', '#fff']); if (Math.random() < .15) floatText(bl.x, bl.y - 20, 'ARMOR!', '#aab'); } }
+  b.aim -= dt; if (b.aim <= 0) { b.aim = [0, 1.7, 1.4, 1.1][ph]; const base = Math.atan2(d.y - cy, d.x - cx), sp = [0, 300, 340, 380][ph], n = ph === 1 ? 3 : 5; for (let i = 0; i < n; i++) orb(cx - 60, cy + rnd(-20, 20), base + (i - (n - 1) / 2) * .24, sp, 11); }
+  b.slam -= dt; if (b.slam <= 0) { b.slam = [0, 5, 4, 3.2][ph]; d.tents.push({ y: clamp(d.y + rnd(-90, 90), 60, H - 60), warn: 1.1, on: 0, dur: 1.1 }); sfx.warn(); }
+  for (const tn of d.tents) { if (tn.warn > 0) { tn.warn -= dt; continue; } tn.on += dt; const p = tn.on / tn.dur, hx = W + 80 - Math.sin(Math.min(1, p) * Math.PI) * (W + 260); if (d.x > hx - 20 && Math.abs(d.y - tn.y) < 46) hurtDM(); }
+  d.tents = d.tents.filter(tn => tn.on < tn.dur);
+  if (ph >= 2) {
+    b.ring -= dt; if (b.ring <= 0) { b.ring = ph === 2 ? 4.5 : 3.6; const n = ph === 2 ? 14 : 18, o0 = rnd(0, 6); for (let i = 0; i < n; i++) orb(cx - 40, cy, o0 + i / n * 6.2832, 220, 10); sfx.boom(); }
+    b.qua -= dt; if (b.qua <= 0 && d.quas.length < 2) { b.qua = ph === 2 ? 7 : 5.5; quasar(cx - 80, cy, d.x, d.y, 1.3, 1.4, rnd(-.6, .6)); }
+    b.mon -= dt; if (b.mon <= 0 && d.mons.length < 2) { b.mon = 9; d.mons.push({ x: rnd(560, 780), y: rnd(80, 460), st: 'warn', tm: .9, hp: 3, cyc: 0, fired: false, a: 0, ph: rnd(0, 6) }); }
+  }
+  if (ph === 3) { b.spiralCd -= dt; if (b.spiralCd <= 0) { b.spiral = 3; b.spiralCd = 9; } if (b.spiral > 0) { b.spiral -= dt; b.sp2 = (b.sp2 || 0) - dt; if (b.sp2 <= 0) { b.sp2 = .13; orb(cx - 40, cy, 3.14 + Math.sin(b.t * 3) * 1.1, 260, 9); } } }
+}
+function drawDMBG() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05010f'); g.addColorStop(1, '#1a0630'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sc = (dm ? dm.p : 0) * 60;
+  for (const s of bgd.stars) { const x = ((s.x - sc * (.1 + s.l * .12)) % W + W) % W; ctx.globalAlpha = .25 + .35 * Math.sin(t * 2 + s.p) ** 2; circ(x, s.y, s.s * .8, '#c9b8ff'); } ctx.globalAlpha = 1;
+  for (let i = 0; i < 7; i++) {   // drifting clots of dark matter
+    const x = ((i * 190 - sc * .45 + 400) % (W + 400) + (W + 400)) % (W + 400) - 200, y = 60 + (i * 83) % 420, r = 90 + (i * 37) % 80;
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, 'rgba(70,20,110,.5)'); gg.addColorStop(1, 'rgba(70,20,110,0)'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(140,90,220,.12)'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 30) { const y = 90 + i * 90 + Math.sin(x * .01 + t * .6 + i) * 26; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+}
+MON.shadow = function (w) {
+  mGlow(54, 'rgba(255,60,200,.25)'); ctx.fillStyle = '#12041f'; mBlob(26, 26, '#2a0a44', '#0a0214', w);
+  ctx.strokeStyle = '#1a0830'; ctx.lineWidth = 6; ctx.lineCap = 'round'; for (let i = 0; i < 6; i++) { const a = i * 1.05 + w * .8; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); ctx.quadraticCurveTo(Math.cos(a + .5) * 34, Math.sin(a + .5) * 34, Math.cos(a + .2) * 44, Math.sin(a + .2) * 44); ctx.stroke(); }
+  for (const s of [-1, 1]) { ctx.fillStyle = '#ff3be0'; ctx.beginPath(); ctx.ellipse(s * 10, -4, 7, 5, s * .35, 0, 7); ctx.fill(); circ(s * 10, -4, 2.5, '#fff'); }
+  ctx.fillStyle = '#ff3be0'; ctx.beginPath(); ctx.moveTo(-14, 10); for (let i = 0; i < 6; i++) ctx.lineTo(-14 + i * 5.6 + 2.8, i % 2 ? 10 : 17); ctx.lineTo(14, 10); ctx.fill();
+};
+function drawBoss(b) {
+  const cx = W - 170, cy = H / 2 + Math.sin(t * .8) * 14, rage = b.ph === 3, o = b.open > 0, fl = b.flash > 0;
+  ctx.save();
+  // tentacles that fill the screen edges
+  for (let i = 0; i < 7; i++) {
+    const by = -60 + i * 100, len = 260 + (i % 3) * 70; ctx.strokeStyle = rage ? '#3a0a3a' : '#1c0a36'; ctx.lineWidth = 38 - (i % 2) * 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(W + 120, by);
+    for (let k = 1; k <= 8; k++) ctx.lineTo(W + 120 - k / 8 * len, by + Math.sin(t * 1.6 + i * 1.3 + k * .7) * 30 * (k / 8)); ctx.stroke();
+  }
+  const bg = ctx.createRadialGradient(cx + 60, cy, 40, cx + 60, cy, 560); bg.addColorStop(0, rage ? '#5a1060' : '#3a1470'); bg.addColorStop(.55, '#1a0836'); bg.addColorStop(1, '#07020f'); ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(cx + 80, cy, 560, 480, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(190,120,255,.25)'; ctx.lineWidth = 3; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(cx + 80, cy, 200 + i * 80, 170 + i * 70, 0, 2.2, 4.1); ctx.stroke(); }
+  ctx.fillStyle = '#240c44'; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = cx - 160 - i * 90; ctx.beginPath(); ctx.moveTo(x, cy + s * 250); ctx.lineTo(x + 26, cy + s * (350 + (i % 2) * 40)); ctx.lineTo(x + 70, cy + s * 250); ctx.fill(); }
+  // the core / eye
+  mGlowAt(cx, cy, o ? 240 : 150, o ? 'rgba(255,90,210,.6)' : 'rgba(150,60,230,.3)'); circ(cx, cy, 108, '#0c0418'); circ(cx, cy, 98, fl ? '#fff' : o ? '#ff3ba8' : '#3a2a58');
+  if (o) { circ(cx, cy, 70, '#ffd0ee'); ctx.fillStyle = '#3a0030'; ctx.beginPath(); ctx.ellipse(cx - 6 + Math.sin(t * 2) * 6, cy, 18, 56, 0, 0, 7); ctx.fill(); circ(cx - 24, cy - 26, 9, '#fff'); }
+  else { ctx.fillStyle = '#5a4a78'; ctx.beginPath(); ctx.arc(cx, cy, 98, 3.14, 6.28); ctx.fill(); ctx.beginPath(); ctx.arc(cx, cy, 98, 0, 3.14); ctx.fill(); ctx.strokeStyle = '#1a0c30'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx - 98, cy); ctx.lineTo(cx + 98, cy); ctx.stroke(); for (let i = -2; i <= 2; i++) circ(cx + i * 34, cy - 22, 5, '#8a7aa8'); }
+  ctx.restore();
+}
+function mGlowAt(x, y, r, c) { ctx.save(); ctx.translate(x, y); mGlow(r, c); ctx.restore(); }
+function drawDM() {
+  const d = dm, b = d.boss; ctx.save(); if (shake > 0) ctx.translate(rnd(-shake, shake) * .5, rnd(-shake, shake) * .5);
+  drawDMBG(); if (b) drawBoss(b);
+  for (const tn of d.tents) {
+    if (tn.warn > 0) { ctx.fillStyle = 'rgba(255,60,120,' + (.12 + .1 * Math.sin(t * 25)) + ')'; ctx.fillRect(0, tn.y - 46, W, 92); txt('!', W - 30, tn.y, 40, '#ff4d6d'); }
+    else { const p = tn.on / tn.dur, hx = W + 80 - Math.sin(Math.min(1, p) * Math.PI) * (W + 260); ctx.strokeStyle = '#2a0a50'; ctx.lineWidth = 80; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(W + 140, tn.y); ctx.lineTo(hx, tn.y + Math.sin(t * 20) * 3); ctx.stroke(); ctx.strokeStyle = '#b57bff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(W + 140, tn.y - 28); ctx.lineTo(hx + 10, tn.y - 28); ctx.stroke(); }
+  }
+  for (const k of d.picks) {
+    if (k.k === 'energy') { mGlowAt(k.x, k.y, 36, 'rgba(125,249,255,.5)'); emoji('⚡', k.x, k.y + Math.sin(t * 4 + k.ph) * 4, 34); }
+    else if (k.k === 'heart') emoji('❤️', k.x, k.y + Math.sin(t * 4) * 5, 40); else drawAtom(k.x, k.y + Math.sin(t * 3 + k.ph) * 4, 15, k.ph);
+  }
+  for (const m of d.mons) { if (m.a <= .01) continue; ctx.globalAlpha = m.a; drawMonster('shadow', m.x, m.y, 74, 0, m.ph); ctx.globalAlpha = 1; if (m.st === 'warn') { ctx.strokeStyle = 'rgba(255,90,220,.6)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(m.x, m.y, 40 + Math.sin(t * 20) * 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
+  for (const q of d.quas) {
+    const a = quasarAngle(q), ex = q.sx + Math.cos(a) * 1800, ey = q.sy + Math.sin(a) * 1800;
+    if (q.warn > 0) { const k = 1 - q.warn / 1.6; mGlowAt(q.sx, q.sy, 50 + k * 70, 'rgba(255,255,255,' + (.3 + .4 * k) + ')'); ctx.strokeStyle = 'rgba(255,255,255,' + (.15 + .25 * Math.sin(t * 22) ** 2) + ')'; ctx.lineWidth = 3; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]); }
+    else {
+      mGlowAt(q.sx, q.sy, 150, 'rgba(255,255,255,.9)');
+      for (const [w, c] of [[84, 'rgba(120,180,255,.22)'], [52, 'rgba(180,220,255,.45)'], [22, 'rgba(255,255,255,.95)']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); }
+    }
+  }
+  for (const o of d.orbs) { mGlowAt(o.x, o.y, o.r * 3, o.ref ? 'rgba(125,249,255,.55)' : 'rgba(255,60,160,.5)'); circ(o.x, o.y, o.r, o.ref ? '#bff6ff' : '#ff4da6'); circ(o.x, o.y, o.r * .5, '#fff'); }
+  ctx.fillStyle = '#7df9ff'; for (const bl of d.bul) { rr(bl.x - 12, bl.y - 3, 24, 6, 3); ctx.fill(); }
+  if (!d.dead) {
+    if (d.inv > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = .4; drawRocket(d.x, d.y, 1); ctx.globalAlpha = 1;
+    if (d.shield) { mGlowAt(d.x, d.y, 70, 'rgba(125,249,255,.35)'); ctx.strokeStyle = 'rgba(160,250,255,' + (.6 + .3 * Math.sin(t * 20)) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(d.x + 8, d.y, 58, 0, 7); ctx.stroke(); }
+  } else { const hh = { x: d.ex, y: d.ey + 40, face: 1, dead: true, rot: d.rot, inv: 0, noCam: true, walk: 0, on: null }; drawSuitAyaan(hh); }
+  for (const p of parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size / 2); ctx.globalAlpha = 1; }
+  for (const x of texts) { ctx.globalAlpha = clamp(2 - x.t * 1.8, 0, 1); txt(x.s, x.x, x.y, 28, x.c); ctx.globalAlpha = 1; }
+  if (d.sayT > 0) bubble(d.say, d.dead ? d.ex : d.x, (d.dead ? d.ey : d.y) - 70);
+  if (d.quas.some(q => q.warn <= 0)) { ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  // HUD
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(10, 10, 270, 96, 14); ctx.fill(); for (let i = 0; i < 3; i++) emoji(i < d.hp ? '❤️' : '🖤', 36 + i * 38, 34, 28);
+  txt('⚡ ENERGY', 24, 64, 14, '#7df9ff', 'left'); ctx.fillStyle = 'rgba(255,255,255,.15)'; rr(100, 55, 168, 16, 8); ctx.fill(); ctx.fillStyle = d.e > 25 ? '#7df9ff' : '#ff6b6b'; rr(102, 57, 164 * d.e / 100, 12, 6); ctx.fill();
+  txt('🌌 Story collected: ' + story.total, 24, 90, 14, '#ffd0a0', 'left');
+  drawTopBar();
+  if (b) { ctx.fillStyle = 'rgba(0,0,0,.55)'; rr(W / 2 - 250, H - 40, 500, 22, 11); ctx.fill(); ctx.fillStyle = b.ph === 3 ? '#ff3b6b' : '#ff6bd6'; rr(W / 2 - 247, H - 37, 494 * b.hp / b.max, 16, 8); ctx.fill(); txt('VOID GUARDIAN', W / 2, H - 52, 16, '#fff'); if (b.open > 0) txt('CORE OPEN! SHOOT IT!', W / 2, 90, 26, '#ffd93d'); }
+  else { ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(W / 2 - 200, H - 36, 400, 20, 10); ctx.fill(); ctx.fillStyle = '#b57bff'; rr(W / 2 - 197, H - 33, 394 * d.p / DM_LEN, 14, 7); ctx.fill(); txt('Crossing the dark matter to the edge...', W / 2, H - 52, 16); }
+  txt('Arrows move · X shoot · Z shield (uses energy, bounces shots back)', W - 250, H - 14, 13, '#9fb3c8');
+}
+function drawDMIntro() {
+  drawDMBG(); const per = Object.entries(story.per).map(([k, v]) => k + ' ' + v).join(' · ');
+  drawCard('THE DARK MATTER OPENS!', ['Ayaan passed the black hole and a huge cloud of dark matter opened in front of him.', 'Everything he collected across every world turns into ENERGY: ' + story.total + ' items. You start with ' + Math.min(100, 45 + story.total) + ' energy.', 'Quasar lights sweep the dark: escape them or lose a heart. Monsters appear, shoot and vanish. The edge is beyond the Void Guardian!'], 'Press ENTER to fly in');
+  if (per) txt(per, W / 2, 478, 13, '#9fb3c8');
 }
 
 // ---------- loop ----------
@@ -1029,7 +1310,7 @@ function update(dt) {
   parts.forEach(p => { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 8; p.life -= dt; }); parts = parts.filter(p => p.life > 0);
   texts.forEach(x => { x.t += dt; x.y -= 50 * dt; }); texts = texts.filter(x => x.t < 1.1);
   if (state === 'win' && Math.random() < .6) parts.push({ x: rnd(0, W), y: -10, vx: rnd(-50, 50), vy: rnd(80, 220), life: 3, size: rnd(5, 10), c: pick(['#ff4d6d', '#ffd93d', '#6bcb77', '#4d96ff', '#c77dff']), rot: 0, g: 40 });
-  if (state === 'play') { lt += dt; if (L.flight) updateFlight(dt); else updatePlay(dt); } else if (state === 'warp') updateWarp(dt); else if (state === 'fly') updateFly(dt);
+  if (state === 'play') { lt += dt; if (L.flight) updateFlight(dt); else updatePlay(dt); } else if (state === 'warp') updateWarp(dt); else if (state === 'fly') updateFly(dt); else if (state === 'dm') updateDM(dt);
   else if (state === 'gameover') { go.t -= dt; go.msg = Math.max(0, go.msg - dt); if (go.t <= 0) restartGame(); }
 }
 function draw() {
@@ -1037,10 +1318,12 @@ function draw() {
   else if (state === 'play') drawWorld();
   else if (state === 'warp') drawWarp();
   else if (state === 'fly') drawFly();
+  else if (state === 'dm') drawDM();
+  else if (state === 'dmintro') drawDMIntro();
   else if (state === 'fact') drawFact();
   else if (state === 'end') drawEnd();
   else if (state === 'win') drawWin();
-  else if (state === 'gameover') { if (go && go.kind === 'fly') drawFly(); else drawWorld(); if (go) drawGameOver(); }
+  else if (state === 'gameover') { if (go && go.kind === 'fly') drawFly(); else if (go && go.kind === 'dm') drawDM(); else drawWorld(); if (go) drawGameOver(); }
   if (paused) drawPause();
 }
 let last = performance.now();
@@ -1050,7 +1333,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 genBG(); newHero();
-if (typeof location !== 'undefined') { const q = +new URLSearchParams(location.search).get('level'); if (q >= 1 && q <= LEVELS.length) startLevel(q - 1); }
+if (typeof location !== 'undefined') { const q = +new URLSearchParams(location.search).get('level'); if (q >= 1 && q <= LEVELS.length) startLevel(q - 1); else if (q === 9) { story.total = 30; startDM(false); } }
 requestAnimationFrame(frame);
 
 </script></body></html>
