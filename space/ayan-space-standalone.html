@@ -9,8 +9,8 @@ canvas{position:fixed;left:0;top:0;touch-action:none}
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 960, H = 540, GY = 450;
 function fitCanvas() {   // always show the whole 16:9 game, centred, never cropped
-  const vw = document.documentElement.clientWidth || window.innerWidth, vh = document.documentElement.clientHeight || window.innerHeight, w = Math.floor(Math.min(vw, vh * 16 / 9)), h = Math.floor(w * 9 / 16);
-  cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.style.left = Math.floor((vw - w) / 2) + 'px'; cv.style.top = Math.floor((vh - h) / 2) + 'px';
+  const de = document.documentElement || {}, vw = de.clientWidth || window.innerWidth || W, vh = de.clientHeight || window.innerHeight || H, w = Math.floor(Math.min(vw, vh * 16 / 9)), h = Math.floor(w * 9 / 16);
+  if (!cv.style) return; cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.style.left = Math.floor((vw - w) / 2) + 'px'; cv.style.top = Math.floor((vh - h) / 2) + 'px';
 }
 if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('resize', fitCanvas); fitCanvas(); }
 const FONT = '"Comic Sans MS","Chalkboard SE","Marker Felt",cursive,sans-serif';
@@ -38,9 +38,20 @@ const inR = (x, y, b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.
 const PB = { x: W / 2 + 90, y: 6, w: 46, h: 36 }, BTN_RESUME = { x: W / 2 - 110, y: 300, w: 220, h: 56 };
 const BTN_CONT = { x: W / 2 - 250, y: 350, w: 240, h: 64 }, BTN_QUIT = { x: W / 2 + 10, y: 350, w: 240, h: 64 };
 cv.addEventListener('wheel', e => { if (state === 'edge') { e.preventDefault(); edgeZoom(e.deltaY < 0 ? 1.16 : 1 / 1.16); } }, { passive: false });
+let edgeDrag = null;
+window.addEventListener('mousemove', e => {
+  if (!edgeDrag || state !== 'edge') return; const [x, y] = cvPos(e), d = edgeDrag;
+  if (!d.moved && Math.hypot(x - d.x, y - d.y) > 5) d.moved = true;
+  if (d.moved) { ed.x = clamp(d.ox - (x - d.x) / ed.z, ED.x0, ED.x1); ed.y = clamp(d.oy - (y - d.y) / ed.z, ED.y0, ED.y1); ed.vx = ed.vy = 0; ed.sel = null; cv.style.cursor = 'grabbing'; }
+});
+cv.addEventListener('dblclick', e => {
+  if (state !== 'edge') return; const [x, y] = cvPos(e);
+  ed.x = clamp((x - W / 2) / ed.z + ed.cx, ED.x0, ED.x1); ed.y = clamp((y - H / 2) / ed.z + ed.cy, ED.y0, ED.y1); ed.vx = ed.vy = 0; edgeZoom(e.shiftKey ? 1 / 2.4 : 2.4);
+});
+window.addEventListener('mouseup', e => { if (!edgeDrag) return; const d = edgeDrag; edgeDrag = null; cv.style.cursor = ''; if (state === 'edge' && !d.moved) { const [x, y] = cvPos(e); edgeClick(x, y); } });
 cv.addEventListener('mousedown', e => {
   const [x, y] = cvPos(e);
-  if (state === 'edge') { edgeClick(x, y); return; }
+  if (state === 'edge') { edgeDrag = { x, y, ox: ed.x, oy: ed.y, moved: false }; return; }
   if (state === 'win') { if (winT > 2 && inR(x, y, WINBTN)) startEdge(); return; }
   if (paused) { if (inR(x, y, BTN_RESUME) || inR(x, y, PB)) paused = false; return; }
   if ((state === 'play' || state === 'fly' || state === 'dm') && inR(x, y, PB)) { paused = true; return; }
@@ -1654,7 +1665,7 @@ function startEdge() {
   edgeStars = [0, 1, 2].map(l => [...Array(380)].map(() => ({ x: R() * 3000, y: R() * 3000, s: .8 + R() * (1 + l * .5), c: R() < .15 ? '#bcd4ff' : R() < .15 ? '#ffe2b0' : '#fff', p: R() * 6 })));
   ed.decor = [...Array(340)].map(() => { const x = -7800 + R() * 14400, y = -4800 + R() * 9600; return { x, y, s: 50 + R() * R() * 280, k: R() < .35 ? 'ellip' : 'spiral', seed: 20 + Math.floor(R() * 4), tilt: .25 + R() * .7, rot: R() * 6, name: 'A distant galaxy', fact: 'Every little smudge out here is a whole galaxy with billions of stars. There may be 2 trillion galaxies in the universe!' }; });
   ed.seen = new Set(); ed.sn = []; ed.com = []; ed.ss = []; ed.grb = null; ed.tmr = { sn: 1, com: 4, ss: 1, grb: 14 }; ed.dust = [...Array(46)].map(() => ({ x: R() * W, y: R() * H, s: .6 + R() * 1.6, v: .4 + R() * 1.2, p: R() * 6 }));
-  ed.hint = 'The whole universe! Scroll or press + to zoom in · arrows to fly · click anything to learn about it';
+  ed.hint = 'The whole universe! Drag to move around · scroll or double-click to zoom in · click anything to learn about it';
 }
 const galCache = {};
 function galaxySprite(kind, seed) {
@@ -1798,7 +1809,6 @@ function drawEdgeStars() {
   }); ctx.globalAlpha = 1;
 }
 function edgeClick(mx, my) {
-  if (inR(mx, my, EMAP)) { ed.x = ED.x0 + (mx - EMAP.x) / EMAP.w * (ED.x1 - ED.x0); ed.y = ED.y0 + (my - EMAP.y) / EMAP.h * (ED.y1 - ED.y0); return; }
   let best = null, bd = 1e9;
   for (const o of EDGE_OBJS.concat(ed.decor)) { const [sx, sy] = edgeToScreen(o.x, o.y), rad = Math.max(16, o.s * ed.z * .5), d = Math.hypot(mx - sx, my - sy) - rad; if (d >= 0) continue; const sc = BIGK[o.k] ? d : d - 1000; if (sc < bd) { best = o; bd = sc; } }
   ed.sel = best;
@@ -1860,12 +1870,6 @@ function drawEdge() {
   }
   if (e.x > ED.wall - 300) { const a = clamp((e.x - (ED.wall - 300)) / 500, 0, 1); ctx.globalAlpha = a; etx('THE EDGE OF THE OBSERVABLE UNIVERSE', W / 2, 150, 32, '#fff3d0', 'center', 700, 3, 'rgba(255,170,80,.8)'); etx('Light from out here has travelled for almost 14 billion years to reach us.', W / 2, 188, 16, '#ffd9a0', 'center', 500, .5, 'rgba(255,150,60,.5)'); ctx.globalAlpha = 1; }
   // HUD
-  // minimap
-  glass(EMAP.x, EMAP.y, EMAP.w, EMAP.h, 10, 'rgba(125,249,255,.45)');
-  const mp = (x, y) => [EMAP.x + (x - ED.x0) / (ED.x1 - ED.x0) * EMAP.w, EMAP.y + (y - ED.y0) / (ED.y1 - ED.y0) * EMAP.h];
-  for (const o of EDGE_OBJS) { const [px, py] = mp(o.x, o.y); circ(px, py, o.k === 'bh' ? 2.5 : 1.8, { bh: '#ffb060', quasar: '#9fd0ff', nebula: '#ff8ad0', ring: '#ff8ad0', spiral: '#d8e6ff', ellip: '#ffe0b0' }[o.k] || '#fff'); }
-  { const [px] = mp(ED.wall, 0); ctx.fillStyle = 'rgba(255,140,60,.5)'; ctx.fillRect(px, EMAP.y + 2, EMAP.x + EMAP.w - px - 2, EMAP.h - 4); }
-  { const [a, b] = mp(e.cx - W / 2 / e.z, e.cy - H / 2 / e.z), [c2, d] = mp(e.cx + W / 2 / e.z, e.cy + H / 2 / e.z); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(Math.max(EMAP.x, a), Math.max(EMAP.y, b), Math.min(EMAP.x + EMAP.w, c2) - Math.max(EMAP.x, a), Math.min(EMAP.y + EMAP.h, d) - Math.max(EMAP.y, b)); const [qx, qy] = mp(e.x, e.y); circ(qx, qy, 3, '#ff4d4d'); }
   if (e.hintT > 0) { ctx.globalAlpha = clamp(e.hintT / 2, 0, 1); etx(e.hint, W / 2, 92, 17, '#fff', 'center', 500, .5, 'rgba(120,200,255,.6)'); ctx.globalAlpha = 1; }
 }
 
