@@ -1397,14 +1397,14 @@ function updateDM(dt) {
   d.cd -= dt; if ((keys.KeyX || keys.Space || mouse.down) && d.cd <= 0) { d.cd = .2; d.bul.push({ x: d.x + 50, y: d.y }); sfx.pew(); }
   for (const bl of d.bul) bl.x += 820 * dt; d.bul = d.bul.filter(bl => bl.x < W + 40 && !bl.dead);
   // ---- pickups ----
-  d.pickT -= dt; if (d.pickT <= 0) { d.pickT = b ? rnd(3, 4.5) : rnd(1.8, 2.8); d.picks.push({ k: 'energy', x: W + 30, y: rnd(60, H - 60), vx: -210, ph: rnd(0, 6) }); }
-  d.atomT -= dt; if (d.atomT <= 0) { d.atomT = rnd(3, 5); d.picks.push({ k: 'atom', x: W + 30, y: rnd(60, H - 60), vx: -220, ph: rnd(0, 6) }); }
+  d.pickT -= dt; if (d.pickT <= 0) { d.pickT = b ? rnd(5.5, 8) : rnd(2.8, 4); d.picks.push({ k: 'energy', x: W + 30, y: rnd(60, H - 60), vx: -210, ph: rnd(0, 6) }); }
+  d.atomT -= dt; if (d.atomT <= 0) { d.atomT = rnd(6, 9); d.picks.push({ k: 'atom', x: W + 30, y: rnd(60, H - 60), vx: -220, ph: rnd(0, 6) }); }
   for (const k of d.picks) {
     k.x += k.vx * dt; if (Math.hypot(k.x - d.x, k.y - d.y) < 40) {
       k.dead = true; sfx.atom();
-      if (k.k === 'energy') { d.e = Math.min(100, d.e + 18); floatText(k.x, k.y - 20, '+18 ENERGY', '#7df9ff'); burst(k.x, k.y, 8, ['#7df9ff', '#fff']); }
+      if (k.k === 'energy') { d.e = Math.min(100, d.e + 12); floatText(k.x, k.y - 20, '+12 ENERGY', '#7df9ff'); burst(k.x, k.y, 8, ['#7df9ff', '#fff']); }
       else if (k.k === 'heart') { d.hp = Math.min(3, d.hp + 1); floatText(k.x, k.y - 20, '+1 HEART', '#ff6b8a'); }
-      else { atoms++; d.e = Math.min(100, d.e + 6); floatText(k.x, k.y - 20, '+1', '#7df9ff'); }
+      else { atoms++; d.e = Math.min(100, d.e + 3); floatText(k.x, k.y - 20, '+1', '#7df9ff'); }
     }
   }
   d.picks = d.picks.filter(k => !k.dead && k.x > -60);
@@ -1429,7 +1429,7 @@ function updateDM(dt) {
     else if (m.st === 'hide') { m.a = 0; if (m.tm <= 0) { m.x = rnd(560, 900); m.y = rnd(80, 460); m.st = 'warn'; m.tm = .9; } }
     if (m.st === 'vis' && m.a > .9) for (const bl of d.bul) if (!bl.dead && Math.hypot(bl.x - m.x, bl.y - m.y) < 38) {
       bl.dead = true; m.hp--; burst(bl.x, bl.y, 4, ['#fff', '#ff6bd6']);
-      if (m.hp <= 0) { m.dead = true; atoms += 2; d.e = Math.min(100, d.e + 10); sfx.boom(); burst(m.x, m.y, 16, ['#fff', '#ff6bd6', '#b57bff']); floatText(m.x, m.y - 40, 'ATOMS! +ENERGY', '#7df9ff'); break; }
+      if (m.hp <= 0) { m.dead = true; atoms += 2; d.e = Math.min(100, d.e + 5); sfx.boom(); burst(m.x, m.y, 16, ['#fff', '#ff6bd6', '#b57bff']); floatText(m.x, m.y - 40, 'ATOMS! +ENERGY', '#7df9ff'); break; }
     }
   }
   d.mons = d.mons.filter(m => !m.dead);
@@ -1442,7 +1442,7 @@ function updateDM(dt) {
       else if (dist < o.r + 20) { o.dead = true; hurtDM(); }
     } else if (o.ref && !o.dead) {
       for (const m of d.mons) if (m.st === 'vis' && Math.hypot(o.x - m.x, o.y - m.y) < 40) { m.hp -= 2; o.dead = true; burst(o.x, o.y, 8, ['#7df9ff', '#fff']); if (m.hp <= 0) { m.dead = true; atoms += 2; sfx.boom(); floatText(m.x, m.y - 40, 'REFLECTED!', '#7df9ff'); } }
-      if (b && !o.dead && Math.hypot(o.x - (W - 170), o.y - H / 2 - Math.sin(t * .8) * 14) < 105) { o.dead = true; hitBoss(3, 'REFLECTED! -3'); burst(o.x, o.y, 14, ['#7df9ff', '#fff']); d.e = Math.min(100, d.e + 6); }
+      if (b && !o.dead && Math.hypot(o.x - (W - 170), o.y - H / 2 - Math.sin(t * .8) * 14) < 105) { o.dead = true; hitBoss(3, 'REFLECTED! -3'); burst(o.x, o.y, 14, ['#7df9ff', '#fff']); d.e = Math.min(100, d.e + 1); }
     }
   }
   d.orbs = d.orbs.filter(o => !o.dead && o.x > -60 && o.x < W + 80 && o.y > -60 && o.y < H + 60);
