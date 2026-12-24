@@ -61,7 +61,7 @@ cv.addEventListener('mousedown', e => {
 addEventListener('mouseup', () => mouse.down = false);
 
 function onPress(code) {
-  if (state === 'edge') { if (code === 'Escape') state = 'title'; if (code === 'KeyH') { ed.x = -500; ed.y = 0; ed.tz = .06; } return; }
+  if (state === 'edge') { if (code === 'Escape') state = 'title'; if (code === 'KeyH') { ed.x = -500; ed.y = 0; ed.tz = .06; } if (code === 'KeyF') toggleFull(); return; }
   if (paused) { if (code === 'KeyP' || code === 'Escape' || code === 'Enter') paused = false; return; }
   if ((state === 'play' || state === 'fly' || state === 'dm') && (code === 'KeyP' || code === 'Escape')) { paused = true; return; }
   if (state === 'gameover') { if (code === 'Enter' || code === 'Space') doContinue(); else if (code === 'Escape' || code === 'KeyN') restartGame(); return; }
@@ -1732,6 +1732,8 @@ function drawEdgeObj(o, sx, sy, rad) {
 function edgeObjs() { return EDGE_OBJS.concat(ed.decor); }
 function edgeZoom(f) { if (!ed) return; ed.tz = clamp(ed.tz * f, .055, 3.6); }
 const EBTN = { zin: { x: W - 62, y: 76, w: 46, h: 46 }, zout: { x: W - 62, y: 128, w: 46, h: 46 }, home: { x: W - 62, y: 180, w: 46, h: 46 }, exit: { x: W - 130, y: H - 44, w: 116, h: 32 } };
+const EBT2 = { fs: { x: W - 100, y: 14, w: 38, h: 38 }, home: { x: W - 54, y: 14, w: 38, h: 38 } };
+function toggleFull() { const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
 const EMAP = { x: 14, y: H - 126, w: 200, h: 112 };
 let cmbSprite = null;
 function drawEdgeWall() {
@@ -1809,6 +1811,7 @@ function drawEdgeStars() {
   }); ctx.globalAlpha = 1;
 }
 function edgeClick(mx, my) {
+  if (inR(mx, my, EBT2.fs)) { toggleFull(); return; } if (inR(mx, my, EBT2.home)) { ed.x = -500; ed.y = 0; ed.tz = .06; return; }
   let best = null, bd = 1e9;
   for (const o of EDGE_OBJS.concat(ed.decor)) { const [sx, sy] = edgeToScreen(o.x, o.y), rad = Math.max(16, o.s * ed.z * .5), d = Math.hypot(mx - sx, my - sy) - rad; if (d >= 0) continue; const sc = BIGK[o.k] ? d : d - 1000; if (sc < bd) { best = o; bd = sc; } }
   ed.sel = best;
@@ -1870,6 +1873,7 @@ function drawEdge() {
   }
   if (e.x > ED.wall - 300) { const a = clamp((e.x - (ED.wall - 300)) / 500, 0, 1); ctx.globalAlpha = a; etx('THE EDGE OF THE OBSERVABLE UNIVERSE', W / 2, 150, 32, '#fff3d0', 'center', 700, 3, 'rgba(255,170,80,.8)'); etx('Light from out here has travelled for almost 14 billion years to reach us.', W / 2, 188, 16, '#ffd9a0', 'center', 500, .5, 'rgba(255,150,60,.5)'); ctx.globalAlpha = 1; }
   // HUD
+  for (const [k, ic] of [['fs', '⛶'], ['home', '⌂']]) { const b = EBT2[k]; glass(b.x, b.y, b.w, b.h, 12); etx(ic, b.x + b.w / 2, b.y + b.h / 2 + 1, 20, '#fff', 'center', 500, 0, 'rgba(120,200,255,.6)'); }
   if (e.hintT > 0) { ctx.globalAlpha = clamp(e.hintT / 2, 0, 1); etx(e.hint, W / 2, 92, 17, '#fff', 'center', 500, .5, 'rgba(120,200,255,.6)'); ctx.globalAlpha = 1; }
 }
 
