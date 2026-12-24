@@ -1338,7 +1338,7 @@ function hurtDM(amt = 1) {
 }
 function quasar(sx, sy, tx, ty, warn, dur, sweep) { dm.quas.push({ sx, sy, ang: Math.atan2(ty - sy, tx - sx), warn, on: 0, dur, sw: sweep }); sfx.warn(); }
 function quasarAngle(q) { return q.ang + q.sw * (q.on / q.dur - .5); }
-function orb(x, y, ang, sp, r = 9) { dm.orbs.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r, ref: false }); }
+function orb(x, y, ang, sp, r = 9, kind) { dm.orbs.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r, ref: false, k: kind || (Math.random() < .5 ? 'ast' : 'met'), rot: rnd(0, 6), rv: rnd(-4, 4), v: Math.floor(rnd(0, 5)), ph: Math.floor(rnd(0, 3)) }); }
 function updateDM(dt) {
   const d = dm; d.sayT -= dt; d.inv -= dt; const b = d.boss;
   if (d.dead) { d.dtm += dt; d.evy += 1200 * dt; d.ex += d.evx * dt; d.ey += d.evy * dt; d.rot += dt * 12; if (d.dtm > 2.6) gameOver('dm'); return; }
@@ -1383,7 +1383,7 @@ function updateDM(dt) {
     if (m.st === 'warn') { m.a = .15 + .12 * Math.sin(t * 30); if (m.tm <= 0) { m.st = 'vis'; m.tm = 1.8; m.fired = false; sfx.warn(); } }
     else if (m.st === 'vis') {
       m.a = Math.min(1, m.a + dt * 4);
-      if (!m.fired && m.tm < 1.0) { m.fired = true; const base = Math.atan2(d.y - m.y, d.x - m.x), n = (d.p > 30 || b) && m.cyc >= 1 ? 3 : 1; for (let i = 0; i < n; i++) orb(m.x - 30, m.y, base + (i - (n - 1) / 2) * .28, 300, 10); }
+      if (!m.fired && m.tm < 1.0) { m.fired = true; const base = Math.atan2(d.y - m.y, d.x - m.x), n = (d.p > 30 || b) && m.cyc >= 1 ? 3 : 1; for (let i = 0; i < n; i++) orb(m.x - 30, m.y, base + (i - (n - 1) / 2) * .28, 300, 10, 'plasma'); }
       if (m.tm <= 0) { m.st = 'fade'; m.tm = .4; }
     } else if (m.st === 'fade') { m.a = Math.max(0, m.tm / .4); if (m.tm <= 0) { m.cyc++; if (m.cyc >= 4) m.dead = true; else { m.st = 'hide'; m.tm = .6; } } }
     else if (m.st === 'hide') { m.a = 0; if (m.tm <= 0) { m.x = rnd(560, 900); m.y = rnd(80, 460); m.st = 'warn'; m.tm = .9; } }
@@ -1395,7 +1395,7 @@ function updateDM(dt) {
   d.mons = d.mons.filter(m => !m.dead);
   // ---- enemy shots ----
   for (const o of d.orbs) {
-    o.x += o.vx * dt; o.y += o.vy * dt;
+    o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.rv * dt;
     if (!o.ref && !o.dead) {
       const dist = Math.hypot(o.x - d.x, o.y - d.y);
       if (d.shield && dist < 60) { o.ref = true; o.vx = Math.abs(o.vx) * 1.2 + 260; o.vy *= .3; d.e = Math.max(0, d.e - 3); sfx.boing(); burst(o.x, o.y, 6, ['#7df9ff', '#fff']); }
@@ -1415,22 +1415,22 @@ function hitBoss(n, label) {
   if (b.hp <= 0) { dm.won = .001; dm.orbs = []; dm.quas = []; dm.tents = []; dm.mons = []; floatText(W / 2, 150, 'YOU BEAT THE VOID GUARDIAN!', '#ffd93d'); sfx.win(); }
 }
 function updateBoss(dt) {
-  const d = dm, b = d.boss, ph = b.ph; b.t += dt; b.flash = Math.max(0, b.flash - dt);
+  const d = dm, b = d.boss, ph = b.ph; b.t += dt; b.flash = Math.max(0, b.flash - dt); b.openK = (b.openK || 0) + ((b.open > 0 ? 1 : 0) - (b.openK || 0)) * Math.min(1, dt * 5);
   if (b.intro > 0) { b.intro -= dt; return; }
   const cx = W - 170, cy = H / 2 + Math.sin(t * .8) * 14;
   // the core opens for a short time: that is when bullets hurt it
   if (b.open > 0) { b.open -= dt; if (b.open <= 0) { b.closedT = [0, 5.5, 4.5, 3.8][ph]; } } else { b.closedT -= dt; if (b.closedT <= 0) { b.open = [0, 3.2, 2.8, 2.4][ph]; floatText(cx - 60, cy - 130, 'CORE OPEN! SHOOT!', '#ffd93d'); sfx.flag(); } }
   for (const bl of d.bul) if (!bl.dead && Math.hypot(bl.x - cx, bl.y - cy) < 100) { bl.dead = true; if (b.open > 0) hitBoss(1); else { burst(bl.x, bl.y, 3, ['#9aa', '#fff']); if (Math.random() < .15) floatText(bl.x, bl.y - 20, 'ARMOR!', '#aab'); } }
-  b.aim -= dt; if (b.aim <= 0) { b.aim = [0, 1.7, 1.4, 1.1][ph]; const base = Math.atan2(d.y - cy, d.x - cx), sp = [0, 300, 340, 380][ph], n = ph === 1 ? 3 : 5; for (let i = 0; i < n; i++) orb(cx - 60, cy + rnd(-20, 20), base + (i - (n - 1) / 2) * .24, sp, 11); }
+  b.aim -= dt; if (b.aim <= 0) { b.aim = [0, 1.7, 1.4, 1.1][ph]; const base = Math.atan2(d.y - cy, d.x - cx), sp = [0, 300, 340, 380][ph], n = ph === 1 ? 3 : 5; for (let i = 0; i < n; i++) orb(cx - 60, cy + rnd(-20, 20), base + (i - (n - 1) / 2) * .24, sp, 12); }
   b.slam -= dt; if (b.slam <= 0) { b.slam = [0, 5, 4, 3.2][ph]; d.tents.push({ y: clamp(d.y + rnd(-90, 90), 60, H - 60), warn: 1.1, on: 0, dur: 1.1 }); sfx.warn(); }
   for (const tn of d.tents) { if (tn.warn > 0) { tn.warn -= dt; continue; } tn.on += dt; const p = tn.on / tn.dur, hx = W + 80 - Math.sin(Math.min(1, p) * Math.PI) * (W + 260); if (d.x > hx - 20 && Math.abs(d.y - tn.y) < 46) hurtDM(); }
   d.tents = d.tents.filter(tn => tn.on < tn.dur);
   if (ph >= 2) {
-    b.ring -= dt; if (b.ring <= 0) { b.ring = ph === 2 ? 4.5 : 3.6; const n = ph === 2 ? 14 : 18, o0 = rnd(0, 6); for (let i = 0; i < n; i++) orb(cx - 40, cy, o0 + i / n * 6.2832, 220, 10); sfx.boom(); }
+    b.ring -= dt; if (b.ring <= 0) { b.ring = ph === 2 ? 4.5 : 3.6; const n = ph === 2 ? 14 : 18, o0 = rnd(0, 6); for (let i = 0; i < n; i++) orb(cx - 40, cy, o0 + i / n * 6.2832, 220, 10, 'plasma'); sfx.boom(); }
     b.qua -= dt; if (b.qua <= 0 && d.quas.length < 2) { b.qua = ph === 2 ? 7 : 5.5; quasar(cx - 80, cy, d.x, d.y, 1.3, 1.4, rnd(-.6, .6)); }
     b.mon -= dt; if (b.mon <= 0 && d.mons.length < 2) { b.mon = 9; d.mons.push({ x: rnd(560, 780), y: rnd(80, 460), st: 'warn', tm: .9, hp: 3, cyc: 0, fired: false, a: 0, ph: rnd(0, 6) }); }
   }
-  if (ph === 3) { b.spiralCd -= dt; if (b.spiralCd <= 0) { b.spiral = 3; b.spiralCd = 9; } if (b.spiral > 0) { b.spiral -= dt; b.sp2 = (b.sp2 || 0) - dt; if (b.sp2 <= 0) { b.sp2 = .13; orb(cx - 40, cy, 3.14 + Math.sin(b.t * 3) * 1.1, 260, 9); } } }
+  if (ph === 3) { b.spiralCd -= dt; if (b.spiralCd <= 0) { b.spiral = 3; b.spiralCd = 9; } if (b.spiral > 0) { b.spiral -= dt; b.sp2 = (b.sp2 || 0) - dt; if (b.sp2 <= 0) { b.sp2 = .13; orb(cx - 40, cy, 3.14 + Math.sin(b.t * 3) * 1.1, 260, 9, 'plasma'); } } }
 }
 function drawDMBG() {
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05010f'); g.addColorStop(1, '#1a0630'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -1441,6 +1441,7 @@ function drawDMBG() {
     const gg = ctx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, 'rgba(70,20,110,.5)'); gg.addColorStop(1, 'rgba(70,20,110,0)'); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   }
   for (const [nx, ny, nr, nc] of [[220, 140, 260, 'rgba(120,40,200,.22)'], [700, 380, 300, 'rgba(200,40,140,.16)'], [520, 60, 220, 'rgba(40,90,220,.16)']]) { const x = ((nx - sc * .08) % (W + 600) + W + 600) % (W + 600) - 300; mGlowAt(x, ny, nr, nc); }
+  nebulaCloud(((260 - sc * .06) % (W + 700) + W + 700) % (W + 700) - 350, 180, 380, ['rgba(130,60,230,A)', 'rgba(230,50,150,A)', 'rgba(50,130,255,A)'], 2, .55); nebulaCloud(((820 - sc * .1) % (W + 700) + W + 700) % (W + 700) - 350, 400, 320, ['rgba(40,160,255,A)', 'rgba(150,60,240,A)'], 5, .45);
   skyFX(gfxDt(), .6, .2);
   ctx.strokeStyle = 'rgba(140,90,220,.12)'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { ctx.beginPath(); for (let x = 0; x <= W; x += 30) { const y = 90 + i * 90 + Math.sin(x * .01 + t * .6 + i) * 26; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
 }
@@ -1450,21 +1451,74 @@ MON.shadow = function (w) {
   for (const s of [-1, 1]) { ctx.fillStyle = '#ff3be0'; ctx.beginPath(); ctx.ellipse(s * 10, -4, 7, 5, s * .35, 0, 7); ctx.fill(); circ(s * 10, -4, 2.5, '#fff'); }
   ctx.fillStyle = '#ff3be0'; ctx.beginPath(); ctx.moveTo(-14, 10); for (let i = 0; i < 6; i++) ctx.lineTo(-14 + i * 5.6 + 2.8, i % 2 ? 10 : 17); ctx.lineTo(14, 10); ctx.fill();
 };
-function drawBoss(b) {
-  const cx = W - 170, cy = H / 2 + Math.sin(t * .8) * 14, rage = b.ph === 3, o = b.open > 0, fl = b.flash > 0;
-  ctx.save();
-  // tentacles that fill the screen edges
-  for (let i = 0; i < 7; i++) {
-    const by = -60 + i * 100, len = 260 + (i % 3) * 70; ctx.strokeStyle = rage ? '#3a0a3a' : '#1c0a36'; ctx.lineWidth = 38 - (i % 2) * 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(W + 120, by);
-    for (let k = 1; k <= 8; k++) ctx.lineTo(W + 120 - k / 8 * len, by + Math.sin(t * 1.6 + i * 1.3 + k * .7) * 30 * (k / 8)); ctx.stroke();
+// ============ the Void Guardian and its cosmic arsenal ============
+const plateCache = {};
+function plateSprite(v) {   // an asteroid darkened and tinted purple: the guardian's armor
+  if (plateCache[v]) return plateCache[v];
+  const src = asteroidSprite(v % 5, false), c = document.createElement('canvas'); c.width = 180; c.height = 180; const x = c.getContext('2d');
+  x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(28,8,52,.62)'; x.fillRect(0, 0, 180, 180);
+  const g = x.createLinearGradient(0, 0, 180, 180); g.addColorStop(0, 'rgba(180,120,255,.22)'); g.addColorStop(1, 'rgba(0,0,0,.4)'); x.fillStyle = g; x.fillRect(0, 0, 180, 180);
+  return plateCache[v] = c;
+}
+function drawPlate(R, v) { const k = R / 52; ctx.drawImage(plateSprite(v), -90 * k, -90 * k, 180 * k, 180 * k); }
+const nebCache = {};
+function nebulaCloud(x, y, r, cols, seed, a = 1) {   // layered glowing gas: painted once into a sprite, then drawn cheaply
+  const key = cols.join('|') + seed; let sp = nebCache[key];
+  if (!sp) {
+    sp = nebCache[key] = document.createElement('canvas'); sp.width = sp.height = 512; const c = sp.getContext('2d'); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 16; i++) {
+      const an = seed + i * 2.399, dd = 256 * (.12 + (i * .37 % 1) * .55), px = 256 + Math.cos(an) * dd, py = 256 + Math.sin(an) * dd * .8, rr2 = 256 * (.26 + (i * .53 % 1) * .3), col = cols[i % cols.length];
+      const g = c.createRadialGradient(px, py, 0, px, py, rr2); g.addColorStop(0, col.replace('A', '.55')); g.addColorStop(.5, col.replace('A', '.2')); g.addColorStop(1, col.replace('A', '0')); c.fillStyle = g; c.beginPath(); c.arc(px, py, rr2, 0, 7); c.fill();
+    }
+    for (let i = 0; i < 40; i++) { const an = i * 2.1 + seed, dd = 256 * (i * .29 % 1) * .8; c.fillStyle = 'rgba(255,255,255,' + (.3 + (i % 4) * .15) + ')'; c.beginPath(); c.arc(256 + Math.cos(an) * dd, 256 + Math.sin(an) * dd * .8, .8 + (i % 3) * .6, 0, 7); c.fill(); }   // stars inside the gas
   }
-  const bg = ctx.createRadialGradient(cx + 60, cy, 40, cx + 60, cy, 560); bg.addColorStop(0, rage ? '#5a1060' : '#3a1470'); bg.addColorStop(.55, '#1a0836'); bg.addColorStop(1, '#07020f'); ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(cx + 80, cy, 560, 480, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(190,120,255,.25)'; ctx.lineWidth = 3; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(cx + 80, cy, 200 + i * 80, 170 + i * 70, 0, 2.2, 4.1); ctx.stroke(); }
-  ctx.fillStyle = '#240c44'; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = cx - 160 - i * 90; ctx.beginPath(); ctx.moveTo(x, cy + s * 250); ctx.lineTo(x + 26, cy + s * (350 + (i % 2) * 40)); ctx.lineTo(x + 70, cy + s * 250); ctx.fill(); }
-  // the core / eye
-  mGlowAt(cx, cy, o ? 240 : 150, o ? 'rgba(255,90,210,.6)' : 'rgba(150,60,230,.3)'); circ(cx, cy, 108, '#0c0418'); circ(cx, cy, 98, fl ? '#fff' : o ? '#ff3ba8' : '#3a2a58');
-  if (o) { circ(cx, cy, 70, '#ffd0ee'); ctx.fillStyle = '#3a0030'; ctx.beginPath(); ctx.ellipse(cx - 6 + Math.sin(t * 2) * 6, cy, 18, 56, 0, 0, 7); ctx.fill(); circ(cx - 24, cy - 26, 9, '#fff'); }
-  else { ctx.fillStyle = '#5a4a78'; ctx.beginPath(); ctx.arc(cx, cy, 98, 3.14, 6.28); ctx.fill(); ctx.beginPath(); ctx.arc(cx, cy, 98, 0, 3.14); ctx.fill(); ctx.strokeStyle = '#1a0c30'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx - 98, cy); ctx.lineTo(cx + 98, cy); ctx.stroke(); for (let i = -2; i <= 2; i++) circ(cx + i * 34, cy - 22, 5, '#8a7aa8'); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a * 1.3); ctx.translate(x, y); ctx.rotate(Math.sin(t * .05 + seed) * .08); const k = r / 256; ctx.drawImage(sp, -256 * k, -256 * k * .8, 512 * k, 512 * k * .8 * 1.25); ctx.restore();
+}
+function drawOrb(o) {   // round pink energy bullets (cyan once reflected)
+  mGlowAt(o.x, o.y, o.r * 3, o.ref ? 'rgba(125,249,255,.55)' : 'rgba(255,60,160,.5)'); circ(o.x, o.y, o.r, o.ref ? '#bff6ff' : '#ff4da6'); circ(o.x, o.y, o.r * .5, '#fff');
+}
+function drawQuasar(q) {
+  const a = quasarAngle(q), ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux, ex = q.sx + ux * 1800, ey = q.sy + uy * 1800;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (q.warn > 0) {
+    const k = 1 - q.warn / 1.6; mGlowAt(q.sx, q.sy, 60 + k * 120, 'rgba(210,230,255,' + (.35 + .5 * k) + ')');
+    ctx.strokeStyle = 'rgba(190,215,255,' + (.12 + .3 * Math.sin(t * 22) ** 2) + ')'; ctx.lineWidth = 3; ctx.setLineDash([16, 12]); ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (.2 + .5 * k) + ')'; ctx.lineWidth = 2; for (let i = 0; i < 6; i++) { const aa = a + (i - 2.5) * .12 + Math.sin(t * 3 + i) * .03; ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(q.sx + Math.cos(aa) * (80 + 220 * k), q.sy + Math.sin(aa) * (80 + 220 * k)); ctx.stroke(); }
+  } else {
+    for (const [w, c] of [[130, 'rgba(60,100,255,.10)'], [84, 'rgba(110,160,255,.20)'], [48, 'rgba(190,220,255,.42)'], [20, 'rgba(255,255,255,.95)']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); }
+    ctx.lineWidth = 1.6; for (let i = 0; i < 7; i++) { const off = (i - 3) * 13 + Math.sin(t * 28 + i * 2) * 4; ctx.strokeStyle = 'rgba(255,255,255,' + (.25 + .2 * Math.sin(t * 40 + i)) + ')'; ctx.beginPath(); ctx.moveTo(q.sx + px * off, q.sy + py * off); ctx.lineTo(ex + px * off, ey + py * off); ctx.stroke(); }
+    for (let i = 0; i < 22; i++) { const dd = (t * 1100 + i * 83) % 1700, o2 = Math.sin(i * 3.1 + t * 18) * 34; circ(q.sx + ux * dd + px * o2, q.sy + uy * dd + py * o2, 1.6 + (i % 3), 'rgba(255,255,255,.7)'); }
+    mGlowAt(q.sx, q.sy, 280, 'rgba(220,235,255,.95)');
+    for (const [len, rot2] of [[420, a + 1.5708], [300, a], [260, a + .6], [260, a - .6]]) { const gx = Math.cos(rot2), gy = Math.sin(rot2), lg = ctx.createLinearGradient(q.sx - gx * len, q.sy - gy * len, q.sx + gx * len, q.sy + gy * len); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.9)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = lg; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(q.sx - gx * len, q.sy - gy * len); ctx.lineTo(q.sx + gx * len, q.sy + gy * len); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function drawBoss(b) {   // the Void Guardian: a giant black hole with a glowing accretion disc, like a real telescope image
+  const cx = W - 170, cy = H / 2 + Math.sin(t * .8) * 14, R = 100, k = b.openK || 0, rage = b.ph === 3, fl = b.flash > 0;
+  ctx.save();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; mGlowAt(cx, cy, R * 3.4, rage ? 'rgba(255,90,40,.3)' : 'rgba(255,150,70,.26)'); ctx.restore();
+  const disc = (front) => {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(cx, cy); ctx.rotate(-.12);
+    for (let i = 0; i < 46; i++) {
+      const f = i / 45, rx = R * 1.25 + f * R * 2.4, ry = rx * .17, a = Math.pow(1 - f, 1.4) * (1 + .12 * Math.sin(t * 3 + i * .7)), col = f < .22 ? '255,246,224' : f < .6 ? '255,190,110' : rage ? '255,70,40' : '255,120,50';
+      ctx.strokeStyle = 'rgba(' + col + ',' + (.06 + .3 * a) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : 6.283); ctx.stroke();
+    }
+    ctx.restore();
+  };
+  disc(false);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(cx, cy); ctx.rotate(-.12);   // light from the far side of the disc, bent over the top and under the bottom
+  for (let i = 0; i < 18; i++) { const f = i / 17, r = R * (1.05 + f * .75), a = Math.pow(1 - f, 1.6); ctx.strokeStyle = 'rgba(255,' + (200 - f * 70) + ',' + (130 - f * 60) + ',' + (.05 + .26 * a) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, r, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke(); ctx.strokeStyle = 'rgba(255,170,100,' + (.03 + .12 * a) + ')'; ctx.beginPath(); ctx.arc(0, 0, r, Math.PI * .06, Math.PI * .94); ctx.stroke(); }
+  ctx.restore();
+  circ(cx, cy, R, '#000');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const ring = fl ? '255,255,255' : k > .02 ? '170,225,255' : '255,214,160';
+  { const rg = ctx.createRadialGradient(cx, cy, R, cx, cy, R * 1.7); rg.addColorStop(0, 'rgba(' + ring + ',' + (.3 + .3 * k) + ')'); rg.addColorStop(1, 'rgba(' + ring + ',0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, R * 1.7, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(' + ring + ',.95)'; ctx.lineWidth = 2.5 + 4 * k; ctx.beginPath(); ctx.arc(cx, cy, R * 1.015, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(' + ring + ',.25)'; ctx.lineWidth = 9 + 8 * k; ctx.beginPath(); ctx.arc(cx, cy, R * 1.03, 0, 7); ctx.stroke();
+  if (k > .02) mGlowAt(cx, cy, 70 + 20 * Math.sin(t * 8), 'rgba(190,230,255,' + .85 * k + ')');   // the core shows through when it is open
+  ctx.restore();
+  disc(true);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const fg = ctx.createLinearGradient(cx - 520, 0, cx + 520, 0); fg.addColorStop(0, 'rgba(255,200,140,0)'); fg.addColorStop(.5, 'rgba(255,230,200,.5)'); fg.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = fg; ctx.fillRect(cx - 520, cy - 1.5, 1040, 3); ctx.restore();   // a soft lens streak
   ctx.restore();
 }
 function mGlowAt(x, y, r, c) { ctx.save(); ctx.translate(x, y); mGlow(r, c); ctx.restore(); }
@@ -1480,15 +1534,8 @@ function drawDM() {
     else if (k.k === 'heart') emoji('❤️', k.x, k.y + Math.sin(t * 4) * 5, 40); else drawAtom(k.x, k.y + Math.sin(t * 3 + k.ph) * 4, 15, k.ph);
   }
   for (const m of d.mons) { if (m.a <= .01) continue; ctx.globalAlpha = m.a; drawMonster('shadow', m.x, m.y, 74, 0, m.ph); ctx.globalAlpha = 1; if (m.st === 'warn') { ctx.strokeStyle = 'rgba(255,90,220,.6)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(m.x, m.y, 40 + Math.sin(t * 20) * 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); } }
-  for (const q of d.quas) {
-    const a = quasarAngle(q), ex = q.sx + Math.cos(a) * 1800, ey = q.sy + Math.sin(a) * 1800;
-    if (q.warn > 0) { const k = 1 - q.warn / 1.6; mGlowAt(q.sx, q.sy, 50 + k * 70, 'rgba(255,255,255,' + (.3 + .4 * k) + ')'); ctx.strokeStyle = 'rgba(255,255,255,' + (.15 + .25 * Math.sin(t * 22) ** 2) + ')'; ctx.lineWidth = 3; ctx.setLineDash([14, 12]); ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]); }
-    else {
-      mGlowAt(q.sx, q.sy, 150, 'rgba(255,255,255,.9)');
-      for (const [w, c] of [[84, 'rgba(120,180,255,.22)'], [52, 'rgba(180,220,255,.45)'], [22, 'rgba(255,255,255,.95)']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(q.sx, q.sy); ctx.lineTo(ex, ey); ctx.stroke(); }
-    }
-  }
-  for (const o of d.orbs) { mGlowAt(o.x, o.y, o.r * 3, o.ref ? 'rgba(125,249,255,.55)' : 'rgba(255,60,160,.5)'); circ(o.x, o.y, o.r, o.ref ? '#bff6ff' : '#ff4da6'); circ(o.x, o.y, o.r * .5, '#fff'); }
+  for (const q of d.quas) drawQuasar(q);
+  for (const o of d.orbs) drawOrb(o);
   for (const bl of d.bul) { mGlowAt(bl.x, bl.y, 22, 'rgba(125,249,255,.55)'); const lg = ctx.createLinearGradient(bl.x - 20, 0, bl.x + 14, 0); lg.addColorStop(0, 'rgba(125,249,255,0)'); lg.addColorStop(1, '#ffffff'); ctx.fillStyle = lg; rr(bl.x - 20, bl.y - 3, 34, 6, 3); ctx.fill(); }
   if (!d.dead) {
     if (d.inv > 0 && Math.floor(t * 20) % 2) ctx.globalAlpha = .4; drawRocket(d.x, d.y, 1); ctx.globalAlpha = 1;
