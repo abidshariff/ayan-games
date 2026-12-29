@@ -724,11 +724,13 @@ function draw() {
     ctx.fillStyle = 'rgba(0,20,70,.18)'; ctx.fillRect(0, 0, W, H); drawBottle(sk(), 220, 330, Math.sin(t * 1.3) * .12, 1.2, Math.sin(t * 2) * .05, Math.sin(t * 2) * .05, t); ctx.fillStyle = '#a8672f'; rr(70, 395, 300, 22, 5); ctx.fill(); ctx.fillStyle = '#6b4220'; ctx.fillRect(100, 417, 22, 110); ctx.fillRect(318, 417, 22, 110);
     fatText('BOTTLE', W * .68, 130, 104, '#5ec4ff', '#1d7de0', -.04); fatText('HOP', W * .68, 242, 112, '#ffcf3a', '#ff8a1a', .03);
     button(W * .68 - 120, 320, 240, 62, 'PLAY', () => state = 'levels', { size: 30 }); button(W * .68 - 120, 396, 240, 50, '🛒 SHOP', () => state = 'shop', { c1: '#7fd0ff', c2: '#2f8fe8', tc: '#06264f', size: 22 });
-    const ch = ctx; etx('Your coins: ' + SV.coins, W * .68, 472, 16, '#fff', 'center', 800, 1);
+    etx('Your coins: ' + SV.coins, W * .68, 472, 16, '#fff', 'center', 800, 1);
+    button(18, 18, 100, 38, SV.test ? '🔓 TEST' : '🔑 CODE', () => { const c = (window.prompt(SV.test ? 'Test mode is ON. Enter the code again to turn it off.' : 'Enter code:') || '').trim().toUpperCase(); if (c === 'TESTMODE') { SV.test = !SV.test; saveSV(); SFX.buy(); } else if (c) SFX.nope(); }, { c1: '#7fd0ff', c2: '#2f8fe8', tc: '#06264f', size: 14 });
+    if (SV.test) etx('TEST MODE: all levels open', W * .68, 500, 13, '#9bffb0', 'center', 800, 1);
   }
   if (state === 'levels') {
     etx('CHOOSE A LEVEL', W / 2, 54, 36, '#fff', 'center', 900, 3, 'rgba(0,60,160,.7)', FAT); button(20, 18, 100, 38, '‹ BACK', () => state = 'title', { c1: '#7fd0ff', c2: '#2f8fe8', tc: '#06264f', size: 16 });
-    LV.forEach((L, i) => { const x = 38 + i * 150, y = 130, open = i === 0 || SV.done.includes(i - 1) && !L.soon; panel(x, y, 140, 270, 20); ctx.save(); ctx.globalAlpha = open ? 1 : .45; etx(String(i + 1), x + 70, y + 52, 62, '#ffe45c', 'center', 900, 0, 'rgba(255,200,60,.5)', FAT); etx(L.name.toUpperCase(), x + 70, y + 110, 12, '#fff', 'center', 900, 1); ctx.restore();
+    LV.forEach((L, i) => { const x = 38 + i * 150, y = 130, open = !L.soon && (i === 0 || SV.test || SV.done.includes(i - 1)); panel(x, y, 140, 270, 20); ctx.save(); ctx.globalAlpha = open ? 1 : .45; etx(String(i + 1), x + 70, y + 52, 62, '#ffe45c', 'center', 900, 0, 'rgba(255,200,60,.5)', FAT); etx(L.name.toUpperCase(), x + 70, y + 110, 12, '#fff', 'center', 900, 1); ctx.restore();
       if (open) { etx(SV.done.includes(i) ? '★ COMPLETED' : 'NOT YET', x + 70, y + 140, 12, SV.done.includes(i) ? '#9bffb0' : '#cfe9ff', 'center', 800, 1); button(x + 15, y + 200, 110, 46, 'PLAY', () => { lvl = i; state = 'play'; newLevel(); }, { size: 22 }); }
       else { etx('🔒', x + 70, y + 170, 38); etx(L.soon ? 'COMING SOON' : 'FINISH LEVEL ' + i, x + 70, y + 225, 12, '#cfe9ff', 'center', 800, 1); } });
     etx('Beat a level to unlock the next one!', W / 2, 450, 16, '#cfe9ff', 'center', 700, .5);
